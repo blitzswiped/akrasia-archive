@@ -1622,7 +1622,6 @@
       <label><span>vocal lane</span><select data-lyric-lane aria-label="vocal lane" onchange="scheduleEnrichmentDraftCapture()">${['main','lead','adlib','bg','effect'].map(lane => `<option value="${lane}"${lane === line.lane ? ' selected' : ''}>${lane}</option>`).join('')}</select></label>
         <label><span>glow</span><select data-lyric-glow aria-label="line glow" onchange="scheduleEnrichmentDraftCapture()">${['off','soft','normal','high'].map(value => `<option value="${value}"${value === glow ? ' selected' : ''}>${value}</option>`).join('')}</select></label>
         <label><span>speed</span><select data-lyric-speed aria-label="line motion speed" onchange="scheduleEnrichmentDraftCapture()">${['still','slow','normal','fast'].map(value => `<option value="${value}"${value === speed ? ' selected' : ''}>${value}</option>`).join('')}</select></label>
-        ${enrichmentWordTimingHtml(line)}
       <button type="button" onclick="removeEnrichmentLyricLine(${index})" aria-label="remove line">remove line</button>
       </div></details>
     </div>`;
@@ -3161,6 +3160,7 @@
     var first = songs.flatMap(group => group.audio.filter(row => inEra.has(row))).sort((a,b) => (a.dataset.date || '').localeCompare(b.dataset.date || ''))[0];
     body.innerHTML = `<article class="era-feature" data-era="${escapeAttr(id)}" style="--ink:${escapeAttr(eraPalette(era))}">
       <nav class="era-breadcrumb" aria-label="era navigation"><button onclick="renderCreativeErasWorlds()">← all eras</button>${parent ? `<button data-era="${escapeAttr(parent.id)}" onclick="openCreativeEraWorld(this.dataset.era)">← ${escapeHtml(parent.name)}</button>` : ''}</nav>
+      ${isAdmin ? `<details class="era-edit-inline"><summary>edit this era</summary><form onsubmit="saveInlineEra(event,this)"><input type="hidden" name="id" value="${escapeAttr(id)}"><label>name<input name="name" value="${escapeAttr(era.name || '')}" maxlength="100" required></label><label>description<textarea name="description" rows="4">${escapeHtml(era.description || '')}</textarea></label><label>notes<textarea name="notes" rows="5">${escapeHtml(era.notes || '')}</textarea></label><label>start<input name="start" type="date" value="${escapeAttr(era.start_date || '')}"></label><label>end<input name="end" type="date" value="${escapeAttr(era.end_date || '')}"></label><button type="submit">save changes</button></form></details>` : ''}
       <header class="era-spread"><div class="era-lede"><time>${escapeHtml(eraDateCaption(era))}</time><h1 tabindex="-1">${escapeHtml(era.name)}</h1>${era.description ? `<p>${escapeHtml(era.description)}</p>` : ''}${first ? `<button class="era-listen" data-track="${escapeAttr(worldRowKey(first))}" onclick="openWorldAsset(this.dataset.track)">▶ &nbsp; play the first recording</button>` : ''}</div>${eraPoster(era,rows)}</header>
       ${era.notes && era.notes !== era.description ? `<section class="era-manuscript"><h2>from the notebook</h2><p>${escapeHtml(era.notes)}</p></section>` : ''}
       ${tracks ? `<section class="era-side"><h2>songs from this period</h2><div class="era-tracks">${tracks}</div></section>` : ''}
@@ -3171,6 +3171,23 @@
       </article>`;
     body.scrollTop = 0;
     body.querySelector('h1').focus({preventScroll:true});
+  }
+
+  async function saveInlineEra(event, form) {
+    event.preventDefault();
+    if(!requireAdmin()) return;
+    var fields = new FormData(form);
+    var id = String(fields.get('id'));
+    var payload = {name:cleanSingleLine(fields.get('name'),100),description:String(fields.get('description') || '').slice(0,4000),start_date:fields.get('start') || null,end_date:fields.get('end') || null};
+    if(archiveEnrichment.eraNotesAvailable) payload.notes = cleanMultiline(fields.get('notes'),12000);
+    var button = form.querySelector('button[type=submit]');
+    button.disabled = true;
+    var result = await supabaseClient.from('archive_eras').update(payload).eq('id',id);
+    button.disabled = false;
+    if(result.error) return showAppNotice(result.error.message,'error');
+    await loadArchiveEnrichmentData({force:true});
+    openCreativeEraWorld(id);
+    showAppNotice('Era saved.');
   }
 
   function creativeEraTimelineGroups() {
