@@ -12,7 +12,7 @@
     --radius:14px;
     --radius-soft:20px;
     --squircle:12px;
-    --control-radius:10px;
+    --control-radius:999px;
     --header-type:0.98rem;
     --app-header-h:64px;
     --reactive-pulse: 0;
