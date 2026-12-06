@@ -696,9 +696,11 @@ const SUPABASE_URL = 'https://kivamvxkjuisgpwpnnim.supabase.co';
       return;
     }
     if(button) button.disabled = true;
-    status.textContent = verify ? 'Checking code…' : 'Sending email…';
+    status.textContent = verify === 'password' ? 'Signing in…' : verify ? 'Checking code…' : 'Sending email…';
     try {
-      var result = verify
+      var result = verify === 'password'
+        ? await supabaseClient.auth.signInWithPassword({ email:ADMIN_EMAIL, password:document.getElementById('adminSignInPassword').value })
+        : verify
         ? await supabaseClient.auth.verifyOtp({ email:ADMIN_EMAIL, token:document.getElementById('adminSignInCode').value.trim(), type:'email' })
         : await supabaseClient.auth.signInWithOtp({
             email:ADMIN_EMAIL,
