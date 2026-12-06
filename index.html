@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="assets/css/enrichment.css?v=transcript-room-1">
   <link rel="stylesheet" href="assets/css/cinematic-interface.css?v=20260803-11">
   <link rel="stylesheet" href="assets/css/refresh-2026.css?v=record-room-1">
-  <link rel="stylesheet" href="assets/css/listener.css?v=admin-sign-in-1">
+  <link rel="stylesheet" href="assets/css/listener.css?v=optional-intro-1">
 </head>
 <body data-section="archive" class="intro-active shell-loading">
 
@@ -852,6 +852,11 @@
 <dialog id="adminSignIn" aria-labelledby="adminSignInTitle">
   <form method="dialog" class="admin-sign-in-close"><button aria-label="close">×</button></form>
   <h2 id="adminSignInTitle">archive admin</h2>
+  <form onsubmit="submitAdminSignIn(event,'password')">
+    <label for="adminSignInPassword">password</label>
+    <input id="adminSignInPassword" type="password" autocomplete="current-password" required>
+    <button type="submit">sign in with password</button>
+  </form>
   <form onsubmit="submitAdminSignIn(event,false)"><button type="submit">send sign-in email</button></form>
   <form onsubmit="submitAdminSignIn(event,true)">
     <label for="adminSignInCode">email code</label>
@@ -861,7 +866,7 @@
   <p id="adminSignInStatus" role="status"></p>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/core.js?v=admin-sign-in-1"></script>
+<script src="assets/js/core.js?v=admin-sign-in-2"></script>
 <script src="assets/js/live.js?v=listener-1"></script>
 <script src="assets/js/stats.js?v=20260722-3"></script>
 <script src="assets/js/timeline.js?v=listener-1"></script>
@@ -873,7 +878,7 @@
 <script src="assets/js/worlds.js?v=listener-1"></script>
   <script src="assets/js/enrichment.js?v=lyrics-3"></script>
 <script src="assets/js/cinematic-interface.js?v=listener-1"></script>
-<script src="assets/js/bootstrap.js?v=listener-1"></script>
+<script src="assets/js/bootstrap.js?v=optional-intro-1"></script>
 
 </body>
 </html>
