@@ -671,7 +671,34 @@ const SUPABASE_URL = 'https://kivamvxkjuisgpwpnnim.supabase.co';
       setTimeout(() => loadArchiveEnrichmentData({ force:identityChanged }),450);
     }
     syncAdminControls();
+    document.getElementById('adminSetPasswordForm')?.toggleAttribute('hidden',!isAdmin);
+    if(isAdmin && (event === 'PASSWORD_RECOVERY' || new URLSearchParams(location.search).get('admin') === 'password')) {
+      document.getElementById('adminSignIn')?.showModal();
+    }
     updateCounts();
+  }
+
+  async function setAdminPassword(event) {
+    event.preventDefault();
+    if(!isAdmin || !supabaseClient) return;
+    var field = document.getElementById('adminNewPassword');
+    var confirmField = document.getElementById('adminConfirmPassword');
+    var status = document.getElementById('adminSignInStatus');
+    if(field.value !== confirmField.value) {
+      status.textContent = 'The passwords do not match.';
+      return;
+    }
+    event.submitter.disabled = true;
+    try {
+      var result = await supabaseClient.auth.updateUser({password:field.value});
+      if(result.error) throw result.error;
+      event.target.reset();
+      status.textContent = 'Password saved. You can use it to sign in on the preview.';
+    } catch(error) {
+      status.textContent = error.message || 'Password could not be saved.';
+    } finally {
+      event.submitter.disabled = false;
+    }
   }
 
   function syncAdminControls() {
