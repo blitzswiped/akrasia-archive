@@ -207,3 +207,5 @@
   .action-btn { background:var(--white); color:var(--black); border:1px solid var(--white); font-family:'JetBrains Mono', monospace; font-size:0.6rem; padding:5px 8px; cursor:pointer; transition: all 0.1s; font-weight:700; border-radius:var(--control-radius); }
   .empty-state{display:none;border:1px dashed var(--line);padding:26px;margin-top:18px;font-family:'JetBrains Mono',monospace;color:var(--dim-2);font-size:0.8rem;text-align:center;background:rgba(255,255,255,0.025);}
   .empty-state.active{display:block;}
+  .broadcast-details summary{width:fit-content;cursor:pointer;border:1px solid #444;border-radius:999px;padding:8px 14px;color:#ccc;}
+  #liveListenAgain[hidden]{display:none;}

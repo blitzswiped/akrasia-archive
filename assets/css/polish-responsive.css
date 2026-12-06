@@ -327,6 +327,23 @@
   }
 
   /* A real lyric rail: the active line stays centered while every word fills smoothly. */
+  .listening-stage{display:none;}
+  .fs-player.lyrics-focus .listening-stage{position:absolute;inset:0 0 92px;z-index:8;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:6%;padding:20px 6%;background:#080808;}
+  .listening-sleeve{width:min(100%,52vh);justify-self:center;}
+  .listening-cover{display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border-radius:8px;background:#171717;color:#aaa;}
+  .listening-cover img{width:100%;height:100%;object-fit:cover;display:none;}
+  .listening-cover.has-art img{display:block;}
+  .listening-cover.has-art span{display:none;}
+  .listening-caption{display:grid;gap:6px;min-width:0;margin-top:20px;}
+  .listening-caption small,.listening-caption span{font:12px monospace;color:#999;overflow-wrap:anywhere;}
+  .listening-caption strong{font-size:2rem;line-height:1.1;overflow-wrap:anywhere;}
+  #lyricsFocusPanel.listening-stage #lyricsFocusLines{grid-area:auto!important;min-height:0;min-width:0;padding:var(--rail-half,40vh) 14px!important;mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);}
+  @media(max-width:760px){
+    .fs-player.lyrics-focus .listening-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:16px;padding:18px 5%;inset:0 0 calc(64px + env(safe-area-inset-bottom));}
+    .listening-sleeve{width:100%;display:grid;grid-template-columns:70px minmax(0,1fr);gap:16px;align-items:center;border-bottom:1px solid #333;padding-bottom:16px;}
+    .listening-caption{margin:0;gap:4px;}
+    .listening-caption strong{font-size:1.25rem;}
+  }
   .fs-player.lyrics-focus .lyrics-focus-lines{
     align-self:stretch!important;
     align-content:start!important;
@@ -378,7 +395,9 @@
     background-clip:text;
     -webkit-box-decoration-break:clone;
     box-decoration-break:clone;
-    filter:drop-shadow(0 0 0 rgba(var(--reactive-r),var(--reactive-g),var(--reactive-b),0));
+    max-width:100%;
+    overflow-wrap:anywhere;
+    filter:none;
     transition:filter .22s ease;
   }
   .lyrics-focus-group.active .lyrics-focus-word{
@@ -408,11 +427,11 @@
   .fs-player.lyrics-focus .lyrics-focus-line[data-glow="high"]{--lyric-line-glow:30px;--lyric-line-glow-alpha:.56}
   .fs-player.lyrics-focus .lyrics-focus-group.active .lyrics-focus-line{
     text-shadow:0 0 var(--lyric-line-glow) rgba(var(--reactive-r),var(--reactive-g),var(--reactive-b),calc(var(--lyric-line-glow-alpha) * var(--user-glow-scale)))!important;
-    animation:lyricFloat calc(2.6s * var(--lyric-motion-rate)) ease-in-out infinite alternate,lyricLineArrive .58s var(--motion-ease) both!important;
+    animation:lyricLineArrive .38s var(--motion-ease) both!important;
   }
   .fs-player.lyrics-focus .lyrics-focus-group.active .lyrics-focus-line[data-speed="still"]{animation:lyricLineArrive .4s var(--motion-ease) both!important}
   .fs-player.lyrics-focus .lyrics-focus-group.active .lyrics-focus-line .lyrics-focus-word{
-    animation:lyricWordDrift calc(var(--word-duration) * var(--lyric-motion-rate) * var(--word-speed-scale)) ease-in-out calc(var(--word-order) * -90ms) infinite alternate;
+    animation:none;
     will-change:auto;
   }
   .fs-player.lyrics-focus .lyrics-focus-group.active .lyrics-focus-line[data-speed="still"] .lyrics-focus-word{animation:none!important}
@@ -426,7 +445,7 @@
     100%{transform:translate3d(var(--word-float-x),var(--word-float-y),0) rotate(.42deg)}
   }
   @media(max-width:980px){
-    .fs-player.lyrics-focus .lyrics-focus-lines{padding:42vh clamp(38px,7vw,54px)!important}
+    .fs-player.lyrics-focus .lyrics-focus-lines{padding:42vh 18px!important}
     .fs-player.lyrics-focus .lyrics-focus-lines{-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.12) 72px,#000 142px,#000 calc(100% - 70px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.12) 72px,#000 142px,#000 calc(100% - 70px),transparent 100%)}
     .fs-player.lyrics-focus .lyrics-ambient img{filter:blur(34px) saturate(.32) brightness(.44);opacity:.5;animation-duration:18s}
     .fs-player.lyrics-focus .lyrics-ambient::after{filter:blur(12px);mix-blend-mode:normal;opacity:.72;animation-duration:16s}

@@ -7,86 +7,80 @@
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=(), payment=(), usb=()">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self';">
 <title>akrasia archive</title>
-<script>try{document.documentElement.classList.add(localStorage.getItem('akrasia_motion_intro_seen_v1')?'intro-seen':'intro-running')}catch(e){document.documentElement.classList.add('intro-running')}</script>
+<script>try{document.documentElement.classList.add(localStorage.getItem('akrasia_cinematic_intro_seen_v3')?'intro-seen':'intro-running')}catch(e){document.documentElement.classList.add('intro-running')}</script>
   <link rel="stylesheet" href="assets/css/base.css?v=20260722-3">
   <link rel="stylesheet" href="assets/css/live.css?v=20260722-3">
   <link rel="stylesheet" href="assets/css/player.css?v=20260727-4">
   <link rel="stylesheet" href="assets/css/archive-timeline.css?v=20260722-3">
-  <link rel="stylesheet" href="assets/css/polish-responsive.css?v=20260728-4">
-  <link rel="stylesheet" href="assets/css/intro-worlds.css?v=20260802-2">
+  <link rel="stylesheet" href="assets/css/polish-responsive.css?v=listening-room-1">
+  <link rel="stylesheet" href="assets/css/intro-worlds.css?v=record-room-1">
+  <link rel="stylesheet" href="assets/css/film-intro.css?v=20260804-1">
   <link rel="stylesheet" href="assets/css/admin-workspace.css?v=20260722-3">
-  <link rel="stylesheet" href="assets/css/enrichment.css?v=20260728-6">
+  <link rel="stylesheet" href="assets/css/enrichment.css?v=transcript-room-1">
+  <link rel="stylesheet" href="assets/css/cinematic-interface.css?v=20260803-11">
+  <link rel="stylesheet" href="assets/css/refresh-2026.css?v=record-room-1">
+  <link rel="stylesheet" href="assets/css/listener.css?v=admin-sign-in-1">
 </head>
 <body data-section="archive" class="intro-active shell-loading">
 
-<div class="archive-intro motion-intro" id="archiveIntro" data-act="0" aria-label="motion graphic introduction to the akrasia archive">
-  <div class="motion-backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="motion-stage" aria-hidden="true">
-    <div class="motion-source-field">
-      <span>come back - v001.mp3</span><span>june 15 sessions</span><span>cover study 04.png</span><span>what changed.txt</span>
-      <span>voice memo / 02:14</span><span>batch 4 / unfinished</span><span>revision 008</span><span>private / angel</span>
-      <span>adlibs / unsure</span><span>visual memory.mov</span><span>live preload</span><span>before akrasia</span>
-    </div>
-    <div class="motion-version-axis">
-      <div class="motion-version-label"><small>source identity</small><strong>one song / every state</strong></div>
-      <div class="motion-version-line"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="motion-version-names"><span>v1</span><span>v2</span><span>v3</span><span>v4</span><span>v5</span><span>v6</span></div>
-    </div>
-    <div class="motion-date-rail"><span>06.15.26</span><span>06.18.26</span><span>07.04.26</span><span>07.18.26</span></div>
-    <div class="motion-visual-frame"><div></div><small>visual / attached memory</small></div>
-    <div class="motion-lyric-stream">
-      <span>every version</span><strong>left something behind</strong><em>[adlib] still here</em><i>...</i>
-    </div>
-    <div class="motion-waveform">
-      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-    </div>
-    <div class="motion-live-signal"><i></i><span>live room</span><strong>angel is broadcasting</strong><small>shared clock / archive queue</small></div>
-    <div class="motion-system-map">
-      <span class="motion-map-center">song world</span>
-      <span class="motion-map-node n1">archive</span><span class="motion-map-node n2">timeline</span><span class="motion-map-node n3">lyrics</span>
-      <span class="motion-map-node n4">visuals</span><span class="motion-map-node n5">eras</span><span class="motion-map-node n6">live</span>
-      <i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i><i class="l6"></i>
+<div class="archive-intro film-intro is-autostarting" id="archiveIntro" aria-label="akrasia archive cinematic opening">
+  <button type="button" class="film-skip" onclick="finishArchiveIntro(true)">skip to music &rarr;</button>
+  <video id="archiveIntroVideo" playsinline preload="metadata" poster="assets/video/akrasia-intro-desktop-poster.jpg?v=20260804-outro1">
+    <source media="(max-aspect-ratio: 3/4)" src="assets/video/akrasia-intro-mobile.mp4?v=20260804-outro1" type="video/mp4">
+    <source src="assets/video/akrasia-intro-desktop.mp4?v=20260804-outro1" type="video/mp4">
+  </video>
+  <div class="film-intro-entry" id="archiveIntroEntry">
+    <div class="film-entry-wordmark"><b>akrasia</b><span> / archive</span></div>
+    <div class="film-entry-aperture" aria-hidden="true"><i></i><i></i><i></i><i></i><span></span></div>
+    <div class="film-entry-copy">
+      <small>opening sequence / sound on</small>
+      <div class="film-entry-actions">
+        <button class="primary" type="button" onclick="playArchiveFilm()">watch intro</button>
+      </div>
     </div>
   </div>
-  <div class="motion-statements" aria-live="polite">
-    <section data-motion-copy="0"><small>source / unindexed</small><strong>everything begins as a file.</strong><span>unfinished music enters without losing where it came from.</span></section>
-    <section data-motion-copy="1"><small>revision / memory</small><strong>every version leaves a trace.</strong><span>songs change. their earlier states remain.</span></section>
-    <section data-motion-copy="2"><small>timeline / connection</small><strong>the trace becomes a history.</strong><span>dates, notes, images, lyrics, and eras find one another.</span></section>
-    <section data-motion-copy="3"><small>sound / image / words / live</small><strong>the archive starts moving.</strong><span>listening becomes a place people can enter.</span></section>
-  </div>
-  <div class="motion-final-mark" id="introMark"><strong>akrasia</strong><span>/ archive</span><small>a place that remembers.</small></div>
-  <div class="motion-footer"><span id="motionActLabel">source signal / 01</span><div class="motion-progress"><i id="motionProgress"></i></div><button type="button" onclick="finishArchiveIntro(true)">skip intro</button></div>
-</div>
-
-<div class="archive-setup" id="archiveSetup" hidden aria-hidden="true">
-  <form class="archive-setup-card" onsubmit="completeArchiveSetup(event)">
-    <div class="archive-setup-kicker">one small thing before you enter live</div>
-    <h2>what should the room call you?</h2>
-    <p>This name stays locked on this device after you enter it. It is used only in live chat.</p>
-    <input id="archiveSetupName" type="text" maxlength="24" autocomplete="nickname" placeholder="your name" required>
-    <div class="archive-setup-map" aria-label="archive features">
-      <span><strong>archive</strong>browse, search, and open every revision</span>
-      <span><strong>timeline</strong>move through the dates the work was made</span>
-      <span><strong>worlds</strong>see every version and artifact around a song</span>
-      <span><strong>live</strong>enter broadcasts, chat, and shared premieres</span>
+  <div class="film-intro-finale" id="archiveIntroFinale" aria-hidden="true">
+    <div class="film-intro-final-lockup">
+      <small class="film-intro-final-prefix">welcome to</small>
+      <div class="film-intro-final-identity" id="archiveIntroFinalIdentity" aria-label="akrasia / archive">
+        <strong>akrasia</strong>
+        <i aria-hidden="true">/</i>
+        <span id="archiveIntroFinalWord">archive</span>
+      </div>
     </div>
-    <button type="submit">enter akrasia</button>
-  </form>
+    <div class="film-intro-final-action">
+      <small>the archive is ready</small>
+      <button type="button" onclick="enterArchiveFromFinale()">enter</button>
+    </div>
+  </div>
+  <div class="film-intro-error" role="status">the film could not load. <button type="button" onclick="finishArchiveIntro(true)">enter archive</button></div>
 </div>
 
 <svg class="grain" width="100%" height="100%"><filter id="noiseFilter"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0"/></filter><rect width="100%" height="100%" filter="url(#noiseFilter)"/></svg>
 <div class="app-toast" id="appToast" role="status" aria-live="polite"></div>
 
+<div class="archive-environment" id="archiveEnvironment" aria-hidden="true">
+  <div class="archive-depth-grid"></div>
+  <div class="archive-light-plane"></div>
+  <div class="archive-data-field" id="archiveDataField"></div>
+  <div class="archive-horizon"></div>
+  <div class="archive-scan"></div>
+</div>
 <div class="wrap">
   <div class="topbar">
-    <button class="wordmark" id="appModeLabel" type="button" onclick="returnToArchive()" aria-label="return to archive">akrasia <span>/ <span class="mode-word" id="appSectionLabel">archive</span></span></button>
+    <button class="wordmark" id="appModeLabel" type="button" onclick="returnToArchive()" aria-label="akrasia archive, return to archive">
+      <span class="identity-root">akrasia</span>
+      <span class="identity-slash" aria-hidden="true">/</span>
+      <span class="mode-word" id="appSectionLabel">archive</span>
+    </button>
     <div class="utility-btns">
       <button class="mobile-exit" id="mobileExitBtn" type="button" onclick="exitActiveMobileView()" aria-label="go back">back</button>
       <div class="header-actions header-actions-archive">
         <button class="action-trigger live-header-btn" id="liveHeaderBtn" type="button" onclick="openLiveRoom()">live</button>
         <button class="action-trigger" type="button" onclick="toggleTimelineView()">timeline</button>
-        <button class="action-trigger" type="button" onclick="openWorldsHub('worlds')">worlds</button>
-        <button class="action-trigger" type="button" onclick="openSettings()">settings</button>
+        <button class="action-trigger" type="button" onclick="openWorldsHub('eras')">eras</button>
+        <button class="action-trigger" type="button" onclick="openWorldsHub('worlds')">songs</button>
+        <button class="action-trigger settings-trigger" type="button" onclick="openSettings()" aria-label="settings" title="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.09a2 2 0 0 1 1 1.74v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="action-trigger admin-only" id="archiveOrganizeToggle" type="button" onclick="toggleArchiveOrganizeMode()">organize</button>
         <div class="auth-tools">
           <input type="email" id="authEmail" placeholder="admin email" style="display:none;">
@@ -105,7 +99,6 @@
         <button class="action-trigger admin-only" data-rehearsal-toggle type="button" onclick="toggleLiveRehearsal()">rehearse</button>
         <button class="action-trigger admin-only" type="button" onclick="toggleLiveAdminDrawer()">control room</button>
         <button class="action-trigger admin-only" type="button" onclick="stopLiveRoom()">end live</button>
-        <button class="action-trigger" type="button" onclick="joinLiveRoom()">follow</button>
         <button class="action-trigger" type="button" onclick="closeLiveRoom()">leave</button>
       </div>
       <div class="header-actions header-actions-viewer">
@@ -117,7 +110,7 @@
           <input type="search" id="worldsSearch" placeholder="search the archive..." autocomplete="off" aria-label="search archive worlds">
           <span>search</span>
         </label>
-        <button class="action-trigger" type="button" onclick="renderWorldsView('worlds')">index</button>
+        <button class="action-trigger" type="button" onclick="renderWorldsView('worlds')">all songs</button>
         <button class="action-trigger" type="button" onclick="closeWorldsHub()">close</button>
       </div>
       <div class="header-actions header-actions-settings">
@@ -125,6 +118,14 @@
       </div>
     </div>
   </div>
+
+  <nav class="app-dock" aria-label="primary navigation">
+    <button type="button" data-dock="archive" onclick="returnToArchive()"><span>archive</span></button>
+    <button type="button" data-dock="timeline" onclick="toggleTimelineView()"><span>timeline</span></button>
+    <button type="button" data-dock="worlds" onclick="openWorldsHub('worlds')"><span>songs</span></button>
+    <button type="button" data-dock="live" onclick="openLiveRoom()"><span>live</span></button>
+    <button type="button" data-dock="settings" onclick="openSettings()"><span>settings</span></button>
+  </nav>
 
   <div class="live-announcement-bar" id="liveAnnouncementBar" style="display:none;">
     <span id="liveAnnouncementText"></span>
@@ -195,7 +196,7 @@
           <div class="bandlab-plan-stat">projects<strong id="bandlabProjectCount">0</strong></div>
           <div class="bandlab-plan-stat">versions<strong id="bandlabVersionCount">0</strong></div>
           <div class="bandlab-plan-stat">new<strong id="bandlabNewCount">0</strong></div>
-          <div class="bandlab-plan-stat">changed<strong id="bandlabChangedCount">0</strong></div>
+          <div class="bandlab-plan-stat">conflicts skipped<strong id="bandlabChangedCount">0</strong></div>
           <div class="bandlab-plan-stat">unchanged<strong id="bandlabUnchangedCount">0</strong></div>
           <div class="bandlab-plan-stat">source size<strong id="bandlabSizeCount">0 mb</strong></div>
         </div>
@@ -360,7 +361,7 @@
 
   <section class="explorer" id="archiveExplorer">
     <div class="explorer-head">
-      <div class="explorer-title" onclick="adminIndexTap()">archive index</div>
+      <div class="explorer-title" onclick="adminIndexTap()">akrasia / archive</div>
       <div class="explorer-head-actions">
         <div class="status-strip">
           <div class="status-cell">audio<strong id="statAudio">0</strong></div>
@@ -371,6 +372,7 @@
       </div>
     </div>
 
+    <div class="listener-entry"><p>Angel’s recordings, from the first demo to the latest version.</p><div><button class="era-listen" id="homeListen" type="button" onclick="playArchiveEntry()" hidden>▶ &nbsp; listen</button><button class="story-link" onclick="openWorldsHub('worlds')">browse songs &rarr;</button><button class="story-link" onclick="openWorldsHub('eras')">explore eras &rarr;</button></div></div>
     <div class="archive-search" role="search">
       <label class="archive-search-field" for="archiveSearchInput">
         <span>find</span>
@@ -434,10 +436,11 @@
 
     <div class="timeline-panel" id="timelinePanel">
       <div class="timeline-view-controls" aria-label="timeline view controls">
-        <label class="timeline-control-field"><span>view</span><select id="timelineModeSelect" onchange="setTimelineMode(this.value)"><option value="immersive">immersive</option><option value="calendar">calendar</option><option value="classic">cards</option></select></label>
-        <label class="timeline-control-field"><span>scale</span><select id="timelineScaleSelect" onchange="setTimelineScale(this.value)"><option value="days">sessions</option><option value="months">months</option><option value="eras">years</option><option value="creative">creative eras</option></select></label>
+        <label class="timeline-control-field"><span>view</span><select id="timelineModeSelect" onchange="setTimelineMode(this.value)"><option value="immersive">history</option><option value="calendar">calendar</option><option value="classic">cards</option></select></label>
+        <label class="timeline-control-field"><span>scale</span><select id="timelineScaleSelect" onchange="setTimelineScale(this.value)"><option value="days">sessions</option><option value="months">months</option><option value="eras">years</option><option value="creative">eras</option><option value="songs">songs</option></select></label>
         <label class="timeline-control-field"><span>show</span><select id="timelineFilterSelect" onchange="setTimelineAssetFilter(this.value)"><option value="all">everything</option><option value="audio">audio</option><option value="visual">visuals</option><option value="notes">notes</option></select></label>
       </div>
+      <label class="history-nav" id="historyNavigator" hidden><output></output><input type="range" min="0" step="1" value="0" aria-label="move through history" oninput="scrubHistory(this.value)"></label>
       <div class="timeline-track" id="timelineTrack"></div>
     </div>
 
@@ -450,25 +453,24 @@
           <div id="livePreview" class="live-media-preview empty">no broadcast</div>
           <div>
             <div class="live-viewer-row">
-              <div class="live-room-count" id="liveRoomCount">room 01 / main signal</div>
+              <div class="live-room-count" id="liveRoomCount">angel / live</div>
               <div class="live-viewer-count" id="liveViewerCount">0 watching</div>
             </div>
             <div class="live-title" id="liveTitle">live room</div>
             <div class="live-sub" id="liveSub">join when angel starts a session. music, videos, images, and archive notes can all be pushed live into the room.</div>
-            <div class="live-stage-info">
+            <details class="broadcast-details admin-only"><summary>broadcast details</summary><div class="live-stage-info">
               <div class="live-stage-chip">status<strong id="liveStageStatus">offline</strong></div>
               <div class="live-stage-chip">item<strong id="liveStageItem">waiting</strong></div>
               <div class="live-stage-chip">queue<strong id="liveStageQueue">--</strong></div>
               <div class="live-stage-chip">time<strong id="liveStageTime">--</strong></div>
             </div>
-            <div class="live-countdown" id="liveCountdown" style="display:none;">
+            </details><div class="live-countdown" id="liveCountdown" style="display:none;">
               <div class="live-countdown-label">live starts in</div>
               <div class="live-countdown-clock" id="liveCountdownClock">00:00:00</div>
             </div>
           </div>
           <div class="live-actions">
-            <button class="live-action primary" type="button" onclick="joinLiveRoom()">join live</button>
-            <button class="live-action" type="button" onclick="openLiveAsset()">open current</button>
+            <button class="live-action primary" id="liveListenAgain" type="button" onclick="resumeLiveSound()" hidden>enable sound</button>
             <button class="live-action admin-only" data-rehearsal-toggle type="button" onclick="toggleLiveRehearsal()">rehearse set</button>
             <button class="live-action admin-only" type="button" onclick="goLiveWithCurrent()">go live with current</button>
             <button class="live-action danger admin-only" type="button" onclick="stopLiveRoom()">end session</button>
@@ -480,7 +482,7 @@
       <div class="live-mobile-tabs" id="liveMobileTabs" role="tablist" aria-label="live room sections">
         <button class="active" type="button" onclick="setLiveMobileTab('watch')">watch</button>
         <button type="button" onclick="setLiveMobileTab('chat')">chat</button>
-        <button type="button" onclick="setLiveMobileTab('details')">details</button>
+        <button type="button" id="liveNotesTab" data-tab="details" hidden onclick="setLiveMobileTab('details')">notes</button>
       </div>
       <aside class="live-side" id="liveSide">
         <button class="live-admin-toggle admin-only" type="button" onclick="toggleLiveAdminDrawer()">control room</button>
@@ -596,7 +598,7 @@
           </div>
         </div>
         <button class="live-chat-toggle" type="button" onclick="toggleLiveChatSheet()"><strong>live chat</strong><span id="liveChatToggleCount">0 messages</span></button>
-        <div>
+        <div class="admin-only">
           <div class="live-panel-title">broadcast status</div>
           <div class="live-status">
             <div class="live-stat">state<strong id="liveStateText">offline</strong></div>
@@ -670,13 +672,7 @@
     <div class="viewport-head"><span id="imgViewTitle">file.jpg</span><button class="viewport-close" onclick="closeViewport('imageViewport')">[x]</button></div>
     <div class="viewport-body" style="padding:10px;"><img id="imgViewSrc" src="" alt="archive preview"></div>
   </div>
-</div>
-<div class="viewport-overlay" id="connectionsViewport">
-  <div class="viewport-box connections-shell">
-    <div class="viewport-head"><span>archive connections</span><button class="viewport-close" onclick="closeViewport('connectionsViewport')">[x]</button></div>
-    <div class="connections-body" id="connectionsBody"></div>
-  </div>
-</div>
+ </div>
 <div class="worlds-viewport viewport-overlay" id="worldsViewport" aria-hidden="true">
   <div class="worlds-shell">
     <div class="worlds-layout">
@@ -687,7 +683,7 @@
 <div class="settings-viewport viewport-overlay" id="settingsViewport" aria-hidden="true">
   <div class="settings-shell">
     <div class="settings-content">
-      <div class="settings-intro"><div class="worlds-kicker">local preferences</div><h3>your version of the archive.</h3><p>These controls stay on this device. They change motion, readability, lyrics, radio behavior, and whether listening positions are remembered.</p></div>
+      <div class="settings-intro"><div><div class="worlds-kicker">akrasia / settings</div><h3>settings</h3></div><p>Listening and display preferences for this device.</p></div>
       <div class="settings-groups" id="settingsGroups"></div>
     </div>
   </div>
@@ -713,6 +709,7 @@
         <input type="text" id="editMood" placeholder="mood / tag">
         <input type="color" id="editMoodColor" value="#ffffff" title="song accent; white uses the cover color" aria-label="song accent">
         <input type="text" id="editProject" placeholder="project key / song world">
+        <label class="full" hidden>attach to recording<select id="editRecording"></select></label>
         <select id="editRole">
           <option value="version">song version</option><option value="visual">visual</option><option value="note">note</option><option value="artifact">artifact</option>
         </select>
@@ -812,10 +809,9 @@
     <canvas class="fs-visualizer" id="visualizerCanvas"></canvas>
     <div class="fs-main">
       <div class="fs-media-stage" id="fsMediaStage"></div>
-      <div class="lyrics-focus-panel" id="lyricsFocusPanel" aria-live="polite">
-        <div class="lyrics-ambient" aria-hidden="true"><img id="lyricsAmbientArt" alt=""></div>
-        <div class="lyrics-focus-song"><strong id="lyricsFocusTitle">--</strong><span id="lyricsFocusSub">angel / akrasia archive</span></div>
-        <div class="lyrics-focus-art-wrap"><img id="lyricsFocusArt" alt="" aria-hidden="true"><div class="lyrics-focus-art-fallback">akrasia</div></div>
+      <div class="listening-stage" id="lyricsFocusPanel" aria-label="synced lyrics">
+        <div class="listening-sleeve"><div class="listening-cover"><img id="lyricsFocusArt" alt=""><span>akrasia / archive</span></div>
+        <div class="listening-caption"><small>now playing</small><strong id="lyricsFocusTitle">--</strong><span id="lyricsFocusSub">angel / akrasia archive</span></div></div>
         <div class="lyrics-focus-lines" id="lyricsFocusLines"><div class="lyrics-empty-focus">no synced lyrics for this track yet.</div></div>
       </div>
       <div class="fs-meta">
@@ -853,19 +849,31 @@
   </div>
 </div>
 
+<dialog id="adminSignIn" aria-labelledby="adminSignInTitle">
+  <form method="dialog" class="admin-sign-in-close"><button aria-label="close">×</button></form>
+  <h2 id="adminSignInTitle">archive admin</h2>
+  <form onsubmit="submitAdminSignIn(event,false)"><button type="submit">send sign-in email</button></form>
+  <form onsubmit="submitAdminSignIn(event,true)">
+    <label for="adminSignInCode">email code</label>
+    <input id="adminSignInCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required>
+    <button type="submit">sign in</button>
+  </form>
+  <p id="adminSignInStatus" role="status"></p>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/core.js?v=20260728-2"></script>
-<script src="assets/js/live.js?v=20260728-1"></script>
+<script src="assets/js/core.js?v=admin-sign-in-1"></script>
+<script src="assets/js/live.js?v=listener-1"></script>
 <script src="assets/js/stats.js?v=20260722-3"></script>
-<script src="assets/js/timeline.js?v=20260722-3"></script>
+<script src="assets/js/timeline.js?v=listener-1"></script>
 <script src="assets/js/bandlab-sync.js?v=20260722-3"></script>
-<script src="assets/js/archive.js?v=20260727-2"></script>
+<script src="assets/js/archive.js?v=listener-1"></script>
 <script src="assets/js/rules.js?v=20260722-3"></script>
 <script src="assets/js/admin-workspace.js?v=20260722-3"></script>
-<script src="assets/js/player.js?v=20260728-3"></script>
-<script src="assets/js/worlds.js?v=20260802-1"></script>
-  <script src="assets/js/enrichment.js?v=20260728-6"></script>
-<script src="assets/js/bootstrap.js?v=20260802-2"></script>
+<script src="assets/js/player.js?v=listener-1"></script>
+<script src="assets/js/worlds.js?v=listener-1"></script>
+  <script src="assets/js/enrichment.js?v=lyrics-3"></script>
+<script src="assets/js/cinematic-interface.js?v=listener-1"></script>
+<script src="assets/js/bootstrap.js?v=listener-1"></script>
 
 </body>
 </html>

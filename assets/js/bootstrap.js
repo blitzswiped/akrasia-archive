@@ -20,16 +20,8 @@
   if(statsSearchEl) statsSearchEl.addEventListener('input', () => loadPlayStats());
   var worldsSearchEl = document.getElementById('worldsSearch');
   if(worldsSearchEl) worldsSearchEl.addEventListener('input', event => renderWorldSearch(event.target.value));
-  var worldsBodyEl = document.getElementById('worldsBody');
-  if(worldsBodyEl) {
-    var worldsBodyObserver = new MutationObserver(function(){
-      worldsBodyEl.classList.remove('resolving');
-      void worldsBodyEl.offsetWidth;
-      worldsBodyEl.classList.add('resolving');
-    });
-    worldsBodyObserver.observe(worldsBodyEl,{ childList:true });
-  }
   loadArchiveSettings();
+  if(typeof initCinematicInterface === 'function') initCinematicInterface();
   document.querySelectorAll('.folder-block[data-standard-folder]').forEach(folder => setFolderCollapsed(folder,folderShouldStartCollapsed(folder.getAttribute('data-standard-folder')),false));
   toggleCoverInput();
   setDefaultAssetDate();
@@ -48,92 +40,12 @@
   document.querySelectorAll('.viewport-overlay').forEach(viewport => mobileExitObserver.observe(viewport, { attributes:true, attributeFilter:['class'] }));
   window.addEventListener('resize', syncMobileExitControl, { passive:true });
   syncMobileExitControl();
-  var archiveSetupNext = '';
-
-  function archiveChatName() {
-    try { return localStorage.getItem('akrasia_chat_name') || sessionStorage.getItem('akrasia_chat_name') || ''; }
-    catch(error) { return ''; }
-  }
-
-  function showArchiveSetup(next) {
-    if(archiveChatName()) return true;
-    archiveSetupNext = next || '';
-    var setup = document.getElementById('archiveSetup');
-    if(!setup) return true;
-    setup.hidden = false;
-    setup.setAttribute('aria-hidden','false');
-    document.body.classList.add('archive-setup-open');
-    window.setTimeout(() => document.getElementById('archiveSetupName')?.focus(),80);
-    return false;
-  }
-
-  function completeArchiveSetup(event) {
-    event?.preventDefault();
-    var input = document.getElementById('archiveSetupName');
-    var name = cleanSingleLine(input?.value || '',24);
-    if(!name) return;
-    lockLiveChatName(name);
-    try { localStorage.setItem('akrasia_entry_setup_v1','1'); } catch(error) {}
-    var setup = document.getElementById('archiveSetup');
-    if(setup) {
-      setup.classList.add('is-leaving');
-      window.setTimeout(() => { setup.hidden = true; setup.classList.remove('is-leaving'); },320);
-      setup.setAttribute('aria-hidden','true');
-    }
-    document.body.classList.remove('archive-setup-open');
-    var next = archiveSetupNext;
-    archiveSetupNext = '';
-    if(next === 'live') window.setTimeout(openLiveRoom,360);
-  }
-
-  function ensureArchiveSetupForLive() {
-    return archiveChatName() ? true : showArchiveSetup('live');
-  }
-
-  var archiveMotionTimers = [];
-  var archiveMotionAct = 0;
-  var archiveMotionActs = [
-    { label:'source signal / 01',duration:3200 },
-    { label:'revision memory / 02',duration:3700 },
-    { label:'connected history / 03',duration:4100 },
-    { label:'archive in motion / 04',duration:3900 },
-    { label:'akrasia / resolved',duration:3600 }
-  ];
-
-  function clearArchiveMotionTimers() {
-    archiveMotionTimers.forEach(timer => clearTimeout(timer));
-    archiveMotionTimers = [];
-  }
-
-  function setArchiveMotionAct(index) {
-    var intro = document.getElementById('archiveIntro');
-    if(!intro) return;
-    archiveMotionAct = Math.max(0,Math.min(archiveMotionActs.length - 1,Number(index) || 0));
-    intro.setAttribute('data-act',archiveMotionAct);
-    intro.querySelectorAll('[data-motion-copy]').forEach(section => {
-      var active = Number(section.getAttribute('data-motion-copy')) === archiveMotionAct;
-      section.setAttribute('aria-hidden',active ? 'false' : 'true');
-    });
-    var label = document.getElementById('motionActLabel');
-    if(label) label.textContent = archiveMotionActs[archiveMotionAct].label;
-  }
-
-  function scheduleArchiveMotion() {
-    clearArchiveMotionTimers();
-    var elapsed = 0;
-    archiveMotionActs.forEach((act,index) => {
-      if(index) archiveMotionTimers.push(setTimeout(() => setArchiveMotionAct(index),elapsed));
-      elapsed += act.duration;
-    });
-    var progress = document.getElementById('motionProgress');
-    if(progress) {
-      progress.style.setProperty('--motion-duration',`${elapsed}ms`);
-      progress.classList.remove('running');
-      void progress.offsetWidth;
-      progress.classList.add('running');
-    }
-    archiveMotionTimers.push(setTimeout(() => finishArchiveIntro(false),elapsed));
-  }
+  var archiveFilmFinaleTimer = 0;
+  var archiveFilmLogoTimer = 0;
+  var archiveFilmScrambleFrame = 0;
+  var archiveFilmFinaleStarted = false;
+  var archiveFilmHandoff = null;
+  var ARCHIVE_FILM_FINALE_LEAD = 0.2;
 
   function revealArchiveShell(delay) {
     setTimeout(() => {
@@ -143,56 +55,180 @@
     setTimeout(() => document.documentElement.classList.remove('intro-running'),Math.max(1300,(delay || 0) + 1050));
   }
 
-  function finishArchiveIntro(skipped) {
+  function archiveFilmVideo() {
+    return document.getElementById('archiveIntroVideo');
+  }
+
+  async function playArchiveFilm() {
+    var intro = document.getElementById('archiveIntro');
+    var video = archiveFilmVideo();
+    if(!intro || !video) return finishArchiveIntro(true);
+    cancelAnimationFrame(archiveFilmScrambleFrame);
+    window.clearTimeout(archiveFilmFinaleTimer);
+    window.clearTimeout(archiveFilmLogoTimer);
+    archiveFilmFinaleStarted = false;
+    if(archiveFilmHandoff) archiveFilmHandoff.cancel();
+    archiveFilmHandoff = null;
+    intro.classList.remove('is-autostarting','is-awaiting-entry','is-finale-visible','is-logo-ready','is-entry-ready','is-handing-off');
+    var finale = document.getElementById('archiveIntroFinale');
+    if(finale) finale.setAttribute('aria-hidden','true');
+    var finalWord = document.getElementById('archiveIntroFinalWord');
+    if(finalWord) finalWord.textContent = 'archive';
+    var entry = document.getElementById('archiveIntroEntry');
+    if(entry) entry.setAttribute('aria-hidden','true');
+    if(video.ended) video.currentTime = 0;
+    video.muted = false;
+    video.defaultMuted = false;
+    video.volume = 1;
+    intro.classList.add('is-playing');
+    try {
+      await video.play();
+    } catch(error) {
+      intro.classList.remove('is-playing','is-autostarting');
+      if(entry) entry.setAttribute('aria-hidden','false');
+      if(error && error.name === 'NotAllowedError') return;
+      intro.classList.add('has-error');
+    }
+  }
+
+  function scrambleArchiveFinaleWord() {
+    var word = document.getElementById('archiveIntroFinalWord');
+    if(!word) return;
+    var target = 'archive';
+    var glyphs = '0123456789abcdefghijklmnopqrstuvwxyz._';
+    var startedAt = performance.now();
+    var duration = 1050;
+    cancelAnimationFrame(archiveFilmScrambleFrame);
+    function resolveFrame(now) {
+      var progress = Math.min(1,(now - startedAt) / duration);
+      var resolved = Math.min(target.length,Math.floor(progress * (target.length + 2)));
+      var output = '';
+      for(var index = 0;index < target.length;index += 1) {
+        output += index < resolved ? target[index] : glyphs[Math.floor(Math.random() * glyphs.length)];
+      }
+      word.textContent = progress >= 1 ? target : output;
+      if(progress < 1) archiveFilmScrambleFrame = requestAnimationFrame(resolveFrame);
+    }
+    archiveFilmScrambleFrame = requestAnimationFrame(resolveFrame);
+  }
+
+  function beginArchiveIntroFinale() {
+    var intro = document.getElementById('archiveIntro');
+    var finale = document.getElementById('archiveIntroFinale');
+    if(!intro || !finale || intro.classList.contains('is-leaving')) return;
+    if(archiveFilmFinaleStarted) return;
+    archiveFilmFinaleStarted = true;
+    intro.classList.add('is-awaiting-entry','is-finale-visible');
+    finale.setAttribute('aria-hidden','false');
+    window.clearTimeout(archiveFilmLogoTimer);
+    archiveFilmLogoTimer = window.setTimeout(function(){
+      if(!document.body.contains(intro)) return;
+      intro.classList.add('is-logo-ready');
+      scrambleArchiveFinaleWord();
+    },220);
+  }
+
+  function showArchiveIntroFinale() {
     var intro = document.getElementById('archiveIntro');
     if(!intro || intro.classList.contains('is-leaving')) return;
-    clearArchiveMotionTimers();
-    if(!skipped && archiveMotionAct < archiveMotionActs.length - 1) setArchiveMotionAct(archiveMotionActs.length - 1);
-    var mark = document.getElementById('introMark');
-    var target = document.querySelector('.topbar .wordmark');
-    if(mark && target && !skipped && mark.animate) {
-      var from = mark.getBoundingClientRect();
-      var to = target.getBoundingClientRect();
-      var dx = to.left + to.width / 2 - (from.left + from.width / 2);
-      var dy = to.top + to.height / 2 - (from.top + from.height / 2);
-      var scale = Math.max(.12, to.width / Math.max(1, from.width));
-      mark.classList.add('is-landing');
-      mark.animate([{transform:'translate3d(0,0,0) scale(1)',opacity:1},{transform:`translate3d(${dx}px,${dy}px,0) scale(${scale})`,opacity:.96}],{duration:900,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'});
+    beginArchiveIntroFinale();
+    window.clearTimeout(archiveFilmFinaleTimer);
+    archiveFilmFinaleTimer = window.setTimeout(function(){
+      if(!document.body.contains(intro)) return;
+      intro.classList.add('is-entry-ready');
+    },850);
+  }
+
+  async function enterArchiveFromFinale() {
+    var intro = document.getElementById('archiveIntro');
+    var identity = document.getElementById('archiveIntroFinalIdentity');
+    var target = document.getElementById('appModeLabel');
+    if(!intro || intro.classList.contains('is-leaving') || intro.classList.contains('is-handing-off')) return;
+    intro.classList.add('is-handing-off');
+    document.body.classList.remove('shell-loading');
+    document.body.classList.add('archive-ready','intro-logo-handoff','intro-handoff-complete');
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduceMotion || !identity || !target || typeof identity.animate !== 'function') {
+      window.setTimeout(function(){ finishArchiveIntro(false,true); },180);
+      return;
     }
+    await new Promise(function(resolve){ requestAnimationFrame(function(){ requestAnimationFrame(resolve); }); });
+    var sourceRect = identity.getBoundingClientRect();
+    var targetParts = Array.from(target.querySelectorAll('.identity-root,.identity-slash,.mode-word')).map(function(part){ return part.getBoundingClientRect(); }).filter(function(rect){ return rect.width > 0 && rect.height > 0; });
+    var targetRect = targetParts.length ? {
+      left:Math.min.apply(null,targetParts.map(function(rect){ return rect.left; })),
+      right:Math.max.apply(null,targetParts.map(function(rect){ return rect.right; })),
+      top:Math.min.apply(null,targetParts.map(function(rect){ return rect.top; })),
+      bottom:Math.max.apply(null,targetParts.map(function(rect){ return rect.bottom; }))
+    } : target.getBoundingClientRect();
+    targetRect.width = targetRect.right - targetRect.left;
+    targetRect.height = targetRect.bottom - targetRect.top;
+    var deltaX = targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2);
+    var deltaY = targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
+    var scale = Math.max(.12,Math.min(1,targetRect.width / Math.max(1,sourceRect.width)));
+    archiveFilmHandoff = identity.animate([
+      { transform:'translate3d(0,0,0) scale(1)',opacity:1,offset:0 },
+      { transform:`translate3d(${deltaX * .12}px,${deltaY * .05}px,0) scale(1.018)`,opacity:1,offset:.18 },
+      { transform:`translate3d(${deltaX}px,${deltaY}px,0) scale(${scale})`,opacity:1,offset:1 }
+    ],{ duration:1180,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards' });
+    archiveFilmHandoff.addEventListener('finish',function(){
+      archiveFilmHandoff = null;
+      finishArchiveIntro(false,true);
+    },{ once:true });
+  }
+
+  function finishArchiveIntro(skipped,handoffComplete) {
+    var intro = document.getElementById('archiveIntro');
+    if(!intro || intro.classList.contains('is-leaving')) return;
+    cancelAnimationFrame(archiveFilmScrambleFrame);
+    window.clearTimeout(archiveFilmFinaleTimer);
+    window.clearTimeout(archiveFilmLogoTimer);
+    if(archiveFilmHandoff) archiveFilmHandoff.cancel();
+    archiveFilmHandoff = null;
+    var video = archiveFilmVideo();
+    if(video) video.pause();
     intro.classList.add('is-leaving');
-    document.body.classList.remove('intro-active');
-    revealArchiveShell(skipped ? 80 : 260);
-    try { localStorage.setItem('akrasia_motion_intro_seen_v1','1'); } catch(error) {}
-    window.setTimeout(() => showArchiveSetup(''),skipped ? 260 : 1080);
+    document.body.classList.remove('intro-active','intro-logo-handoff');
+    if(handoffComplete) {
+      document.body.classList.remove('shell-loading');
+      document.body.classList.add('archive-ready','intro-handoff-complete');
+    } else {
+      document.body.classList.remove('intro-handoff-complete');
+      revealArchiveShell(skipped ? 60 : 180);
+    }
+    try { localStorage.setItem('akrasia_cinematic_intro_seen_v3','1'); } catch(error) {}
     setTimeout(() => {
       intro.remove();
       document.documentElement.classList.remove('intro-running');
-    }, skipped ? 520 : 980);
+    }, handoffComplete ? 520 : (skipped ? 480 : 1250));
   }
 
   function startArchiveIntro() {
     var drawer = document.getElementById('liveAdminDrawer');
     if(drawer && drawer.parentElement !== document.body) document.body.appendChild(drawer);
     var alreadySeen = false;
-    try { alreadySeen = localStorage.getItem('akrasia_motion_intro_seen_v1') === '1'; } catch(error) {}
+    try { alreadySeen = localStorage.getItem('akrasia_cinematic_intro_seen_v3') === '1'; } catch(error) {}
     if(alreadySeen) {
       var intro = document.getElementById('archiveIntro');
       if(intro) intro.remove();
       document.documentElement.classList.remove('intro-running');
       document.body.classList.remove('intro-active');
       revealArchiveShell(90);
-      window.setTimeout(() => showArchiveSetup(''),260);
       return;
     }
     document.documentElement.classList.add('intro-running');
-    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(reducedMotion) {
-      setArchiveMotionAct(archiveMotionActs.length - 1);
-      archiveMotionTimers.push(setTimeout(() => finishArchiveIntro(false),2600));
-      return;
-    }
-    setArchiveMotionAct(0);
-    scheduleArchiveMotion();
+    var intro = document.getElementById('archiveIntro');
+    var video = archiveFilmVideo();
+    if(!intro || !video) return finishArchiveIntro(true);
+    intro.classList.add('is-autostarting');
+    if(window.matchMedia && window.matchMedia('(max-aspect-ratio: 3/4)').matches) video.poster = 'assets/video/akrasia-intro-mobile-poster.jpg?v=20260804-outro1';
+    video.addEventListener('ended',showArchiveIntroFinale,{ once:true });
+    video.addEventListener('timeupdate',function(){
+      var duration = Number.isFinite(video.duration) ? video.duration : 66;
+      if(!archiveFilmFinaleStarted && duration - video.currentTime <= ARCHIVE_FILM_FINALE_LEAD) beginArchiveIntroFinale();
+    });
+    video.addEventListener('error',() => intro.classList.add('has-error'),{ once:true });
+    playArchiveFilm();
   }
 
   startArchiveIntro();

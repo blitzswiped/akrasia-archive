@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>akrasia / guidelines</title>
+  <style>
+    :root{
+      color-scheme:dark;
+      --bg:#020202;
+      --panel:#070707;
+      --line:rgba(255,255,255,.16);
+      --line-strong:rgba(255,255,255,.42);
+      --text:#f5f5f2;
+      --muted:rgba(255,255,255,.48);
+      --faint:rgba(255,255,255,.26);
+      --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+      --sans:Arial,Helvetica,sans-serif;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;background:var(--bg)}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans)}
+    body::before{
+      content:"";
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      background:linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px);
+      background-size:100% 72px;
+      mask-image:linear-gradient(to bottom,black,transparent 84%);
+      opacity:.7;
+    }
+    a{color:inherit}
+    .topbar{
+      position:sticky;
+      top:0;
+      z-index:20;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      min-height:64px;
+      padding:0 clamp(18px,5vw,72px);
+      border-bottom:1px solid var(--line-strong);
+      background:rgba(2,2,2,.94);
+    }
+    .identity{display:flex;align-items:baseline;gap:.5rem;font-weight:750;text-decoration:none}
+    .identity span:last-child{color:var(--muted)}
+    .return{
+      padding:8px 11px;
+      border:1px solid var(--line);
+      border-radius:3px;
+      color:var(--muted);
+      font:700 .66rem var(--mono);
+      text-decoration:none;
+      transition:.18s ease;
+    }
+    .return:hover,.return:focus-visible{border-color:#fff;background:#fff;color:#000;outline:0}
+    .layout{
+      position:relative;
+      z-index:1;
+      display:grid;
+      grid-template-columns:210px minmax(0,860px);
+      gap:clamp(32px,7vw,110px);
+      width:min(1240px,100%);
+      margin:0 auto;
+      padding:clamp(48px,9vh,110px) clamp(18px,5vw,72px) 18vh;
+    }
+    .index{position:sticky;top:102px;align-self:start;display:grid;gap:6px}
+    .index small{margin-bottom:12px;color:var(--faint);font:700 .58rem var(--mono);text-transform:uppercase}
+    .index a{
+      padding:7px 0;
+      border-bottom:1px solid transparent;
+      color:var(--muted);
+      font:600 .62rem var(--mono);
+      text-decoration:none;
+    }
+    .index a:hover,.index a:focus-visible{border-color:var(--line-strong);color:#fff;outline:0}
+    main{min-width:0}
+    .hero{padding-bottom:clamp(54px,9vh,96px);border-bottom:1px solid var(--line-strong)}
+    .eyebrow{color:var(--muted);font:700 .58rem var(--mono);letter-spacing:.08em}
+    h1{max-width:10ch;margin:18px 0 22px;font-size:clamp(4rem,11vw,9rem);line-height:.78;letter-spacing:0}
+    .hero p{max-width:58ch;margin:0;color:rgba(255,255,255,.7);font:500 .78rem/1.8 var(--mono)}
+    .signal{
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      margin-top:34px;
+      border-top:1px solid var(--line);
+      border-bottom:1px solid var(--line);
+    }
+    .signal span{padding:14px 12px;border-right:1px solid var(--line);color:var(--faint);font:600 .55rem var(--mono)}
+    .signal span:last-child{border-right:0}
+    .signal strong{display:block;margin-top:6px;color:#fff;font-size:.7rem}
+    .chapter{display:grid;grid-template-columns:150px minmax(0,1fr);gap:30px;padding:clamp(46px,8vh,84px) 0;border-bottom:1px solid var(--line)}
+    .chapter-label{color:var(--faint);font:700 .58rem var(--mono)}
+    .chapter-copy{min-width:0}
+    h2{margin:0 0 22px;font-size:clamp(2rem,5vw,4.4rem);line-height:.9}
+    h3{margin:28px 0 10px;font-size:.9rem}
+    p,li{color:rgba(255,255,255,.62);font:500 .67rem/1.75 var(--mono)}
+    ul{display:grid;gap:9px;margin:0;padding:0;list-style:none}
+    li{position:relative;padding-left:18px}
+    li::before{content:"";position:absolute;left:0;top:.72em;width:6px;height:1px;background:#fff}
+    .rule-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:24px;background:var(--line)}
+    .rule{min-height:154px;padding:20px;background:var(--panel)}
+    .rule small{color:var(--faint);font:700 .53rem var(--mono)}
+    .rule strong{display:block;margin:20px 0 9px;font-size:1.1rem}
+    .rule p{margin:0;font-size:.59rem}
+    .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:24px}
+    .swatch{min-height:116px;padding:12px;border:1px solid var(--line);font:600 .52rem var(--mono)}
+    .swatch::before{content:"";display:block;height:54px;margin-bottom:12px;background:var(--swatch)}
+    .phrase{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px}
+    .phrase section{padding:18px;border-top:1px solid var(--line)}
+    .phrase strong{font-size:.75rem}
+    .phrase code{display:block;margin-top:14px;color:var(--muted);font:500 .61rem/1.8 var(--mono);white-space:pre-wrap}
+    footer{padding:30px 0;color:var(--faint);font:600 .55rem var(--mono)}
+    @media(max-width:780px){
+      .layout{grid-template-columns:1fr;padding-top:48px}
+      .index{position:relative;top:auto;display:flex;gap:14px;overflow-x:auto;padding-bottom:12px;border-bottom:1px solid var(--line)}
+      .index small{display:none}
+      .index a{flex:0 0 auto}
+      .chapter{grid-template-columns:1fr;gap:14px}
+      .signal,.rule-grid,.swatches,.phrase{grid-template-columns:1fr}
+      .signal span{border-right:0;border-bottom:1px solid var(--line)}
+      .signal span:last-child{border-bottom:0}
+    }
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.return{transition:none}}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="identity" href="index.html"><span>akrasia</span><span>/</span><span>guidelines</span></a>
+    <a class="return" href="index.html">return to archive</a>
+  </header>
+  <div class="layout">
+    <nav class="index" aria-label="guideline sections">
+      <a href="AKRASIA_PLAYGROUND.html">ui playground &#8599;</a>
+      <small>index / 06</small>
+      <a href="#identity">01 identity</a>
+      <a href="#principles">02 principles</a>
+      <a href="#visual">03 visual system</a>
+      <a href="#motion">04 motion</a>
+      <a href="#content">05 content</a>
+      <a href="#quality">06 quality bar</a>
+    </nav>
+    <main>
+      <section class="hero">
+        <div class="eyebrow">akrasia / internal reference / living document</div>
+        <h1>the archive remembers.</h1>
+        <p>Akrasia is a private creative history made explorable. The interface should preserve the feeling of discovery without making organization harder than it needs to be.</p>
+        <div class="signal"><span>identity<strong>memory</strong></span><span>behavior<strong>quietly alive</strong></span><span>priority<strong>the music</strong></span></div>
+      </section>
+
+      <section class="chapter" id="identity">
+        <div class="chapter-label">01 / identity</div>
+        <div class="chapter-copy">
+          <h2>one archive, many eras.</h2>
+          <ul>
+            <li>The primary mark is always lowercase: <strong>akrasia / archive</strong>.</li>
+            <li>The slash is structural. It connects the identity to a place, not two separate logos.</li>
+            <li>Section names extend naturally: akrasia / music, timeline, lyrics, notes.</li>
+            <li>The archive feels personal, preserved, calm, and slightly mysterious.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="chapter" id="principles">
+        <div class="chapter-label">02 / principles</div>
+        <div class="chapter-copy">
+          <h2>simple before impressive.</h2>
+          <div class="rule-grid">
+            <article class="rule"><small>01</small><strong>music first</strong><p>Artwork, lyrics, audio, and history should lead. Controls stay secondary until needed.</p></article>
+            <article class="rule"><small>02</small><strong>one obvious action</strong><p>Every surface needs a clear way in, a clear way back, and no duplicate controls.</p></article>
+            <article class="rule"><small>03</small><strong>depth with restraint</strong><p>Atmosphere can move, but reading, playback, and organization stay fast.</p></article>
+            <article class="rule"><small>04</small><strong>preserve identity</strong><p>Versions may display cleanly while source IDs, backups, and history remain untouched.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="visual">
+        <div class="chapter-label">03 / visual system</div>
+        <div class="chapter-copy">
+          <h2>black, light, signal.</h2>
+          <p>The base system is nearly monochrome. Song covers and artist-selected accents provide color. Panels use lines and spacing before shadows or rounded containers.</p>
+          <div class="swatches">
+            <div class="swatch" style="--swatch:#020202">archive black<br>#020202</div>
+            <div class="swatch" style="--swatch:#0a0a0a">surface<br>#0a0a0a</div>
+            <div class="swatch" style="--swatch:#f5f5f2">signal white<br>#f5f5f2</div>
+            <div class="swatch" style="--swatch:#686868">memory gray<br>#686868</div>
+          </div>
+          <h3>shape</h3>
+          <ul>
+            <li>Use modest corners. Avoid a page full of pills, capsules, and squircle cards.</li>
+            <li>Use full-bleed imagery for worlds, covers, and cinematic moments.</li>
+            <li>Use thin borders and negative space to separate tools.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="chapter" id="motion">
+        <div class="chapter-label">04 / motion</div>
+        <div class="chapter-copy">
+          <h2>movement has a reason.</h2>
+          <ul>
+            <li>Navigation can feel like moving through one environment, but it must never delay the task.</li>
+            <li>Hover states confirm what is interactive. They should not shake, flicker, or chase the pointer.</li>
+            <li>Close actions restore the exact previous place.</li>
+            <li>Heavy glow, blur, and visualizers must have calm or off modes.</li>
+            <li>Reduced motion is a complete experience, not a broken version of the full one.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="chapter" id="content">
+        <div class="chapter-label">05 / content</div>
+        <div class="chapter-copy">
+          <h2>write like an archive.</h2>
+          <p>Labels are short, literal, and lowercase. Descriptive writing can be intimate, but controls should never become vague.</p>
+          <div class="phrase">
+            <section><strong>use</strong><code>open era
+add folder
+review lyrics
+back to archive
+v8</code></section>
+            <section><strong>avoid</strong><code>unlock the experience
+discover more
+click here
+version v008
+unexplained icons</code></section>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="quality">
+        <div class="chapter-label">06 / quality bar</div>
+        <div class="chapter-copy">
+          <h2>nothing should feel trapped.</h2>
+          <ul>
+            <li>No cropped panels, hidden close buttons, dead controls, or menus outside the viewport.</li>
+            <li>Desktop and mobile receive intentional layouts, not the same interface squeezed smaller.</li>
+            <li>Playback remains independent from live broadcasting.</li>
+            <li>AI output stays private until reviewed and accepted.</li>
+            <li>Original music files and BandLab identities are never rewritten by presentation changes.</li>
+            <li>A feature is finished only when it can be entered, used, exited, and returned to without refreshing.</li>
+          </ul>
+        </div>
+      </section>
+      <footer>akrasia / guidelines / local edition</footer>
+    </main>
+  </div>
+</body>
+</html>

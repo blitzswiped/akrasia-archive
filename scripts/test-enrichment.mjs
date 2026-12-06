@@ -18,6 +18,18 @@ function independentFnv(value) {
   return (hash >>> 0).toString(16).padStart(8,'0');
 }
 
+const planRevision = new Function('rows','item',bandlabHelpers + bandlabSource +
+  '\nfunction baseRows(){return rows} bandlabScanState = {entries:[item]}; analyzeBandlabPlan(); return item.status;');
+const sourceRow = {getAttribute(name){return ({
+  'data-source-revision-id':'first','data-source-project-id':'song','data-source-sha256':'AA',
+  'data-ver':'v1','data-title':'title','data-name':'song.mp3'
+})[name] || ''}};
+const importItem = {revisionId:'first',projectId:'song',version:'v1',filename:'song.mp3',archiveTitle:'title',sha256:'AA'};
+assert.equal(planRevision([sourceRow],{...importItem}),'unchanged');
+assert.equal(planRevision([sourceRow],{...importItem,sha256:'BB'}),'conflict');
+assert.equal(planRevision([sourceRow],{...importItem,revisionId:'later'}),'new');
+assert.equal(planRevision([sourceRow,sourceRow],{...importItem}),'conflict');
+
 assert.equal(stableUtf8SourceHash('project|v2|song/song.mp3|' + 'A'.repeat(64)),independentFnv('project|v2|song/song.mp3|' + 'A'.repeat(64)));
 assert.equal(stableUtf8SourceHash('akrasia cafe'),independentFnv('akrasia cafe'));
 assert.equal(sourcePathRelativeToSelectedRoot('BandLab Backup/nested/song.mp3'),'nested/song.mp3');
@@ -379,8 +391,8 @@ assert.match(enrichmentSource,/archiveEraJournalHtml/);
 assert.match(enrichmentSource,/removeWorldFromArchiveEra/);
 assert.match(enrichmentSource,/The archive files were not deleted/);
 assert.match(enrichmentSource,/prepareArchiveSubEra/);
-assert.match(enrichmentSource,/creativeEraChapterCardsHtml/);
-assert.match(enrichmentSource,/chapters inside this era/);
+assert.match(enrichmentSource,/archiveEraChildren\(id\)\.map\(child => eraPortal/);
+assert.match(enrichmentSource,/archiveEraTreeEntries\(id,worldGroups/);
 assert.match(enrichmentSource,/var byCanonicalName = new Map/);
 assert.match(enrichmentSource,/sessionStorage\.setItem\(ENRICHMENT_ERA_EDITOR_DRAFT_KEY/);
 assert.match(enrichmentSource,/removeAssetFromArchiveEra/);
@@ -396,5 +408,34 @@ assert.match(worldsSource,/\['overview','versions','artifacts','notes','lyrics',
 const coreSource = fs.readFileSync(new URL('../assets/js/core.js', import.meta.url),'utf8');
 assert.match(coreSource,/identityChanged \|\| enrichmentNeedsIdentityLoad/);
 assert.match(coreSource,/updateAuthState\(session,event\)/);
+
+// A partially typed timestamp must not make its lyric disappear from local recovery.
+const collectStart = enrichmentSource.indexOf('  function collectEnrichmentLyricsEditor()');
+const collectEnd = enrichmentSource.indexOf('  function applyRawEnrichmentLyrics()',collectStart);
+assert.ok(collectStart >= 0 && collectEnd > collectStart);
+const mockLyricRow = {
+  dataset:{originalTime:'0:12.50'},
+  querySelector(selector){
+    if(selector === '[data-lyric-time]') return {value:'0:xx'};
+    if(selector === '[data-lyric-text]') return {value:'the line survives'};
+    if(selector === '[data-lyric-lane]') return {value:'main'};
+    return null;
+  },
+  querySelectorAll(){return []}
+};
+const recovered = new Function('document',`
+  function cleanSyncedLyrics(value){return value}
+  function cleanSingleLine(value){return String(value||'')}
+  function parseLyricTime(value){return value === '0:12.50' ? 12.5 : null}
+  function parseLyricWordSpeeds(value){return {words:value.split(' ').map(text=>({text,speed:1}))}}
+  function enrichmentWordSettingsFromDetails(){return []}
+  function normalizeLyricWordSpeed(value){return value}
+  function serializeEnrichmentDraftLines(lines){return lines}
+  ${enrichmentSource.slice(collectStart,collectEnd)}
+  return collectEnrichmentLyricsEditor();
+`)({getElementById(){return null},querySelectorAll(){return [mockLyricRow]}});
+assert.equal(recovered.length,1);
+assert.equal(recovered[0].time,12.5);
+assert.equal(recovered[0].text,'the line survives');
 
 console.log('enrichment contract tests passed');

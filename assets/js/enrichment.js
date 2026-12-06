@@ -198,10 +198,13 @@
   }
 
   function scheduleEnrichmentDraftCapture() {
+    var raw = document.getElementById('enrichmentLyricsRaw');
+    if(raw) delete raw.dataset.edited;
+    var id = enrichmentSelectedSuggestionId;
     scheduleEnrichmentLyricFlowRefresh();
     window.clearTimeout(enrichmentDraftSaveTimer);
     enrichmentDraftSaveTimer = window.setTimeout(function(){
-      if(!enrichmentSelectedSuggestionId) return;
+      if(!id || enrichmentSelectedSuggestionId !== id) return;
       enrichmentEditorDraft = cleanSyncedLyrics(collectEnrichmentLyricsEditor());
       saveEnrichmentLocalDraft(enrichmentSelectedSuggestionId,enrichmentEditorDraft);
     },420);
@@ -209,17 +212,21 @@
 
   function flushEnrichmentDraftCapture() {
     window.clearTimeout(enrichmentDraftSaveTimer);
-    if(!enrichmentSelectedSuggestionId || !document.querySelector('[data-enrichment-lyric-row]')) return;
+    if(!enrichmentSelectedSuggestionId || !document.getElementById('enrichmentLyricsRaw')) return;
     enrichmentEditorDraft = cleanSyncedLyrics(collectEnrichmentLyricsEditor());
     enrichmentEditorDraftInitializedFor = enrichmentSelectedSuggestionId;
     saveEnrichmentLocalDraft(enrichmentSelectedSuggestionId,enrichmentEditorDraft);
   }
 
   function captureEnrichmentRawDraft(value) {
+    var id = enrichmentSelectedSuggestionId;
+    var raw = document.getElementById('enrichmentLyricsRaw');
+    if(raw) raw.dataset.edited = 'true';
     enrichmentEditorDraft = String(value == null ? '' : value);
+    var draft = enrichmentEditorDraft;
     window.clearTimeout(enrichmentDraftSaveTimer);
     enrichmentDraftSaveTimer = window.setTimeout(function(){
-      if(enrichmentSelectedSuggestionId) saveEnrichmentLocalDraft(enrichmentSelectedSuggestionId,enrichmentEditorDraft);
+      if(id) saveEnrichmentLocalDraft(id,draft);
     },420);
   }
 
@@ -339,7 +346,12 @@
       archiveEnrichment.loading = false;
       archiveEnrichment.waiters.splice(0).forEach(resolve => resolve());
       if(adminWorkspaceMode === 'enrichment' && adminWorkspaceIsOpen()) renderAdminWorkspace();
-      if(document.getElementById('worldsViewport')?.classList.contains('active') && ['worlds','eras'].includes(worldsCurrentView)) renderWorldsView(worldsCurrentView);
+      var body = document.getElementById('worldsBody');
+      if(document.getElementById('worldsViewport')?.classList.contains('active') && !body.querySelector('.song-world')) {
+        var eraId = body.querySelector('.era-feature')?.dataset.era;
+        if(eraId) openCreativeEraWorld(eraId);
+        else if(body.querySelector('.era-library,.world-grid,.world-empty')) renderWorldsView(worldsCurrentView);
+      }
       renderArchiveEraShelf();
     }
   }
@@ -597,8 +609,6 @@
       // status filter from an earlier review session.
       if(!enrichmentReviewQuery && enrichmentReviewStatus !== 'all' && item.status !== enrichmentReviewStatus) return false;
       if(enrichmentReviewKind !== 'all' && item.kind !== enrichmentReviewKind) return false;
-      if(enrichmentSuggestionConfidence(item) < enrichmentReviewConfidence) return false;
-      if(!enrichmentSuggestionMatchesSignal(item,enrichmentReviewSignal)) return false;
       if(enrichmentReviewQuery) {
         var row = enrichmentRowForSuggestion(item);
         var text = [item.kind,item.status,item.model_name,item.model_version,enrichmentSuggestionReason(item),row && archiveSearchText(row)].filter(Boolean).join(' ').toLowerCase();
@@ -662,8 +672,8 @@
     if(!list || !workspace) return;
     if(enrichmentWorkspaceTab === 'eras') captureArchiveEraEditorDraft();
     workspace.classList.add('enrichment-mode');
-    document.getElementById('adminWorkspaceTitle').textContent = enrichmentWorkspaceTab === 'review' ? 'enrichment review' : (enrichmentWorkspaceTab === 'eras' ? 'creative eras' : 'tag library');
-    document.getElementById('adminWorkspaceKicker').textContent = 'private analysis / accepted metadata stays separate';
+    document.getElementById('adminWorkspaceTitle').textContent = enrichmentWorkspaceTab === 'review' ? 'review the music' : (enrichmentWorkspaceTab === 'eras' ? 'eras' : 'tags');
+    document.getElementById('adminWorkspaceKicker').textContent = 'private workspace / nothing goes public until you accept it';
     document.getElementById('adminWorkspaceCount').textContent = archiveEnrichment.loading && !archiveEnrichment.ready ? 'loading' : (archiveEnrichment.error ? 'setup required' : `${archiveEnrichment.suggestions.length} suggestions / ${archiveEnrichment.metadata.length} accepted analyses${archiveEnrichment.loading ? ' / refreshing' : ''}`);
     document.getElementById('adminWorkspaceEmpty').hidden = true;
     document.getElementById('adminWorkspaceSelection').hidden = true;
@@ -681,7 +691,7 @@
     else list.innerHTML = enrichmentWorkspaceTabsHtml() + enrichmentReviewHtml();
     if(enrichmentWorkspaceTab === 'eras') restoreArchiveEraEditorDraft();
     renderEnrichmentInspector();
-    window.setTimeout(drawEnrichmentReviewWaveform,0);
+    window.setTimeout(() => updateEnrichmentLyricFlow(),0);
   }
 
   function setEnrichmentWorkspaceTab(tab) {
@@ -751,26 +761,24 @@
     var items = enrichmentReviewItems();
     var visibleItems = items.slice(0,enrichmentReviewLimit);
     var selected = Array.from(enrichmentBulkSelection).map(enrichmentSuggestionById).filter(Boolean);
-    var bulk = `<div class="enrichment-bulk"${selected.length ? '' : ' hidden'}><strong>${selected.length} selected</strong><button type="button" onclick="bulkReviewEnrichment('rejected')">reject</button><button type="button" onclick="bulkReviewEnrichment('pending')">reopen</button><button type="button" onclick="bulkReviewEnrichment('needs_review')">manual review</button><button type="button" onclick="bulkAcceptSafeEnrichment()">accept safe metadata</button><button type="button" onclick="clearEnrichmentBulkSelection()">clear</button></div>`;
+    var bulk = `<div class="enrichment-bulk"${selected.length ? '' : ' hidden'}><strong>${selected.length} selected</strong><button type="button" onclick="bulkAcceptSafeEnrichment()">accept safe details</button><button type="button" onclick="bulkReviewEnrichment('needs_review')">needs another look</button><button type="button" onclick="bulkReviewEnrichment('rejected')">reject</button><button type="button" onclick="clearEnrichmentBulkSelection()">clear</button></div>`;
     var cards = visibleItems.map(item => {
       var row = enrichmentRowForSuggestion(item);
-      var confidence = enrichmentSuggestionConfidence(item);
-      var selectedItem = enrichmentSelectedSuggestionId === item.id;
+        var selectedItem = enrichmentSelectedSuggestionId === item.id;
       var checked = enrichmentBulkSelection.has(item.id);
+      var cover = row?.getAttribute('data-cover') || '';
       return `<article class="enrichment-review-item${selectedItem ? ' selected' : ''}" data-suggestion-id="${escapeAttr(item.id)}" data-status="${escapeAttr(item.status)}" data-kind="${escapeAttr(item.kind)}">
         <button class="enrichment-review-check${checked ? ' checked' : ''}" type="button" aria-label="select suggestion" aria-pressed="${checked}" onclick="toggleEnrichmentBulk(event,'${escapeAttr(item.id)}')"></button>
         <button class="enrichment-review-open" type="button" onclick="selectEnrichmentSuggestion('${escapeAttr(item.id)}')">
-          <span class="enrichment-kind">${escapeHtml(item.kind.replace('_',' '))}</span>
+          <span class="enrichment-review-art">${cover ? `<img src="${escapeAttr(cover)}" alt="" loading="lazy" onerror="this.hidden=true">` : '<span aria-hidden="true">♪</span>'}</span><span class="enrichment-kind">${escapeHtml(item.kind.replace('_',' '))}</span>
           <span class="enrichment-review-copy"><strong>${escapeHtml(row?.getAttribute('data-title') || 'missing archive revision')}</strong><small>${escapeHtml(`${row?.getAttribute('data-sub') || 'archive'} / ${row?.getAttribute('data-ver') || item.source_revision_id || 'revision'} / ${row?.getAttribute('data-asset-date') || 'undated'}`)}</small><span>${escapeHtml(enrichmentSuggestionReason(item))}</span></span>
-          <span class="enrichment-review-model">${escapeHtml(item.model_name || 'local analyzer')}<small>${escapeHtml(item.model_version || '')}</small></span>
-          <span class="enrichment-confidence-meter" style="--confidence:${confidence}"><i></i><strong>${Math.round(confidence * 100)}%</strong></span>
           <span class="enrichment-review-status">${escapeHtml(item.status.replace('_',' '))}</span>
         </button>
       </article>`;
     }).join('');
     var empty = archiveEnrichment.suggestions.length
       ? `<div class="enrichment-empty">No songs match ${enrichmentReviewQuery ? `"${escapeHtml(enrichmentReviewQuery)}"` : 'this review signal'}. Try another search or filter.</div>`
-      : '<div class="enrichment-empty enrichment-import-empty"><strong>no private analysis has been imported yet.</strong><span>Choose the BandLab backup again. Akrasia will scan each <code>akrasia-analysis.json</code> sidecar and import finished lyrics, tags, and technical metadata into this review queue without publishing them.</span><button type="button" onclick="openAdminUploadTool(true)">scan BandLab + analysis</button></div>';
+      : '<div class="enrichment-empty enrichment-import-empty"><strong>no suggestions yet</strong><span>Scan your BandLab backup to bring lyrics, song details, and tags here for review.</span><button type="button" onclick="openAdminUploadTool(true)">scan BandLab backup</button></div>';
     var more = items.length > visibleItems.length ? `<button class="enrichment-load-more" type="button" onclick="showMoreEnrichmentReviews()">show 80 more <span>${visibleItems.length} / ${items.length}</span></button>` : '';
     return `${bulk}<div class="enrichment-review-list">${cards || empty}</div>${more}`;
   }
@@ -778,16 +786,16 @@
   function enrichmentReviewHtml() {
     var statuses = ['pending','draft','needs_review','stale','rejected','accepted','all'];
     var kinds = ['all','lyrics','tags','audio_metadata','era'];
-    var signals = [['all','all'],['unsure','unsure lyrics'],['missing-cover','missing cover'],['failed','failed'],['ready','ready']];
-    var signalBar = `<div class="enrichment-signal-bar"><span>show</span>${signals.map(signal => `<button class="${enrichmentReviewSignal === signal[0] ? 'active' : ''}" type="button" onclick="setEnrichmentReviewFilter('signal','${signal[0]}')">${signal[1]}</button>`).join('')}<em>J/K moves / space selects</em></div>`;
-    var toolbar = `<div class="enrichment-review-toolbar">
+    var signalBar = '';
+    var search = `
       <label class="enrichment-review-search"><span>find a song${enrichmentReviewQuery ? ' / all statuses' : ''}</span><input id="enrichmentReviewSearch" type="search" maxlength="160" value="${escapeAttr(enrichmentReviewQuery)}" placeholder="title, version, folder, era..." oninput="filterEnrichmentReviewQueue(this.value)" onkeydown="handleEnrichmentReviewSearchKey(event)"></label>
-      <label><span>status</span><select onchange="setEnrichmentReviewFilter('status',this.value)">${statuses.map(status => `<option value="${status}"${status === enrichmentReviewStatus ? ' selected' : ''}>${status.replace('_',' ')}</option>`).join('')}</select></label>
+    `;
+    var toolbar = `<div class="enrichment-review-toolbar"><label><span>status</span><select onchange="setEnrichmentReviewFilter('status',this.value)">${statuses.map(status => `<option value="${status}"${status === enrichmentReviewStatus ? ' selected' : ''}>${status.replace('_',' ')}</option>`).join('')}</select></label>
       <label><span>kind</span><select onchange="setEnrichmentReviewFilter('kind',this.value)">${kinds.map(kind => `<option value="${kind}"${kind === enrichmentReviewKind ? ' selected' : ''}>${kind.replace('_',' ')}</option>`).join('')}</select></label>
-      <label class="enrichment-confidence"><span>confidence / ${Math.round(enrichmentReviewConfidence * 100)}%</span><input type="range" min="0" max="1" step=".05" value="${enrichmentReviewConfidence}" oninput="this.previousElementSibling.textContent='confidence / '+Math.round(this.value*100)+'%'" onchange="setEnrichmentReviewFilter('confidence',this.value)"></label>
       <button type="button" onclick="loadArchiveEnrichmentData({ force:true }).then(renderAdminWorkspace)">refresh</button>
     </div>`;
-    return `${signalBar}${toolbar}<div id="enrichmentReviewResults">${enrichmentReviewResultsHtml()}</div>`;
+    var activeFilters = enrichmentReviewKind !== 'all' || enrichmentReviewStatus !== 'pending';
+    return `<section class="review-queue-head">${search}<details${activeFilters ? ' open' : ''}><summary>filter suggestions</summary>${signalBar}${toolbar}</details></section><div id="enrichmentReviewResults">${enrichmentReviewResultsHtml()}</div>`;
   }
 
   async function selectEnrichmentSuggestion(id) {
@@ -922,8 +930,8 @@
     workspace?.classList.toggle('enrichment-lyrics-open',suggestion.kind === 'lyrics');
     document.body.classList.toggle('enrichment-reviewing-lyrics',suggestion.kind === 'lyrics');
     var row = enrichmentRowForSuggestion(suggestion);
-    var head = `<div class="admin-inspector-head"><small>${escapeHtml(suggestion.kind.replace('_',' '))} / ${escapeHtml(suggestion.status.replace('_',' '))}</small><button type="button" onclick="closeEnrichmentInspector()">close</button></div>
-      <div class="enrichment-inspector-title"><h3>${escapeHtml(row?.getAttribute('data-title') || 'missing revision')}</h3><p>${escapeHtml(`${row?.getAttribute('data-sub') || 'archive'} / ${row?.getAttribute('data-ver') || suggestion.source_revision_id || 'revision'}`)}</p><div><span>${Math.round(enrichmentSuggestionConfidence(suggestion) * 100)}% confidence</span><span>${escapeHtml(suggestion.model_name || 'local')}</span><span>${escapeHtml(suggestion.status)}</span></div></div>`;
+    var head = `<div class="admin-inspector-head"><small>${escapeHtml(suggestion.kind.replace('_',' '))} / ${escapeHtml(suggestion.status.replace('_',' '))}</small><button type="button" onclick="closeEnrichmentInspector()">back to queue</button></div>
+      <div class="enrichment-inspector-title"><h3>${escapeHtml(row?.getAttribute('data-title') || 'missing revision')}</h3><p>${escapeHtml(`${row?.getAttribute('data-sub') || 'archive'} / ${row?.getAttribute('data-ver') || suggestion.source_revision_id || 'revision'}`)}</p>${suggestion.kind === 'lyrics' ? '' : `<div><span>${Math.round(enrichmentSuggestionConfidence(suggestion) * 100)}% confidence</span><span>${escapeHtml(suggestion.model_name || 'local')}</span><span>${escapeHtml(suggestion.status)}</span></div>`}</div>`;
     if(!suggestion._payloadLoaded) {
       target.innerHTML = head + `<div class="enrichment-loading compact"><i></i><span>${escapeHtml(suggestion._payloadError || 'opening this private suggestion...')}</span>${suggestion._payloadError ? `<button type="button" onclick="retryEnrichmentSuggestionPayload('${escapeAttr(suggestion.id)}')">retry</button>` : ''}</div>`;
       if(!suggestion._payloadLoading && !suggestion._payloadError) {
@@ -935,7 +943,7 @@
             enrichmentEditorDraftInitializedFor = value.id;
           }
           renderEnrichmentInspector();
-          window.setTimeout(drawEnrichmentReviewWaveform,0);
+          window.setTimeout(() => updateEnrichmentLyricFlow(),0);
         }).catch(() => renderEnrichmentInspector());
       }
       return;
@@ -944,7 +952,8 @@
       : suggestion.kind === 'tags' ? enrichmentTagsInspectorHtml(suggestion,row)
       : suggestion.kind === 'audio_metadata' ? enrichmentAudioInspectorHtml(suggestion,row)
       : enrichmentEraSuggestionInspectorHtml(suggestion,row);
-    target.innerHTML = head + body + enrichmentInspectorActionsHtml(suggestion,row);
+    var actions = enrichmentInspectorActionsHtml(suggestion,row);
+    target.innerHTML = head + body + (suggestion.kind === 'lyrics' ? `<details class="enrichment-review-actions"><summary>other review actions</summary>${actions}</details>` : actions);
     if(suggestion.kind === 'lyrics') window.requestAnimationFrame(resizeAllEnrichmentLyricTextareas);
   }
 
@@ -979,7 +988,7 @@
     buildQueue();
     var index = audioQueue.indexOf(row);
     if(index >= 0) playTrackFromQueue(index);
-    window.setTimeout(drawEnrichmentReviewWaveform,80);
+    window.setTimeout(() => updateEnrichmentLyricFlow(),80);
   }
 
   function showEnrichmentSuggestionInArchive(id) {
@@ -1214,7 +1223,7 @@
     var activeRow = audioQueue[queueIndex];
     var active = Boolean(row && activeRow && canonicalRow(activeRow) === canonicalRow(row));
     var values = [];
-    if(active && Number.isFinite(Number(currentAudio?.duration))) values.push(Number(currentAudio.duration));
+    if(active && Number.isFinite(currentAudio?.duration) && currentAudio.duration > 0) return currentAudio.duration;
     var accepted = acceptedAudioMetadataForRow(row);
     if(Number.isFinite(Number(accepted?.duration_seconds))) values.push(Number(accepted.duration_seconds));
     var siblingMetadata = (archiveEnrichment.suggestionsByAsset.get(suggestion?.asset_id) || []).find(item => item.kind === 'audio_metadata' && item._payloadLoaded);
@@ -1269,14 +1278,9 @@
       });
     }).join('');
     return `<section class="enrichment-lyric-flow" id="enrichmentLyricFlow" data-suggestion-id="${escapeAttr(suggestion.id)}" data-duration="${enrichmentFlowDurationValue}">
-      <header><span>lyric flow / live editor</span><strong id="enrichmentFlowTime">0:00 / ${escapeHtml(fmt(enrichmentFlowDurationValue))}</strong></header>
-      <div class="enrichment-flow-stage">
-        <button type="button" data-flow-slot="previous" onclick="seekEnrichmentFlowSlot(this,'${escapeAttr(suggestion.id)}')">${enrichmentFlowSlotMarkup('before',null)}</button>
-        <button type="button" data-flow-slot="current" onclick="seekEnrichmentFlowSlot(this,'${escapeAttr(suggestion.id)}')">${enrichmentFlowSlotMarkup('current',null)}</button>
-        <button type="button" data-flow-slot="next" onclick="seekEnrichmentFlowSlot(this,'${escapeAttr(suggestion.id)}')">${enrichmentFlowSlotMarkup('next',enrichmentFlowGroups[0] || null)}</button>
-      </div>
+      <header><span>song position</span><strong id="enrichmentFlowTime">0:00 / ${escapeHtml(fmt(enrichmentFlowDurationValue))}</strong></header>
       <div class="enrichment-flow-timeline" id="enrichmentFlowTimeline" onclick="seekEnrichmentFlowTimeline(event,'${escapeAttr(suggestion.id)}')"><span class="enrichment-flow-axis"></span>${markers}<i class="enrichment-flow-playhead" id="enrichmentFlowPlayhead"></i></div>
-      <footer><span>word width = sung time</span><span>badge = word rate</span><span>lanes stay separate</span><em>change rates in each row's word timing panel</em></footer>
+
     </section>`;
   }
 
@@ -1318,12 +1322,12 @@
 
   function updateEnrichmentLyricFlow(force) {
     var host = document.getElementById('enrichmentLyricFlow');
-    if(!host || !enrichmentFlowGroups.length) return;
+    if(document.hidden || !host || !enrichmentFlowGroups.length || !host.getClientRects().length) return;
     var suggestion = enrichmentSuggestionById(enrichmentSelectedSuggestionId);
     var row = enrichmentRowForSuggestion(suggestion);
     var activeRow = audioQueue[queueIndex];
     var active = Boolean(row && activeRow && canonicalRow(activeRow) === canonicalRow(row) && currentAudio);
-    if(active && Number.isFinite(Number(currentAudio.duration)) && Math.abs(Number(currentAudio.duration) - enrichmentFlowDurationValue) > .55) {
+    if(active && Number.isFinite(currentAudio.duration) && currentAudio.duration > 0 && Math.abs(currentAudio.duration - enrichmentFlowDurationValue) > .55) {
       refreshEnrichmentLyricFlow();
       return;
     }
@@ -1355,6 +1359,12 @@
       });
       host.querySelectorAll('.enrichment-flow-marker').forEach(marker => {
         var markerGroup = Number(marker.getAttribute('data-flow-group'));
+        if(marker.classList.contains('is-active') && markerGroup !== groupIndex) {
+          marker.querySelectorAll('[data-flow-word-start]').forEach(word => {
+            word.style.removeProperty('--flow-word-progress');
+            word.classList.remove('is-current','is-past');
+          });
+        }
         marker.classList.toggle('is-active',markerGroup === groupIndex);
         marker.classList.toggle('is-past',groupIndex >= 0 && markerGroup < groupIndex);
       });
@@ -1366,11 +1376,13 @@
     if(playhead) playhead.style.left = `${(progress * 100).toFixed(3)}%`;
     var time = document.getElementById('enrichmentFlowTime');
     if(time) time.textContent = `${fmt(currentTime)} / ${fmt(enrichmentFlowDurationValue)}`;
-    host.querySelectorAll('[data-flow-word-start]').forEach(word => {
+    host.querySelectorAll('[data-flow-slot] [data-flow-word-start],.enrichment-flow-marker.is-active [data-flow-word-start]').forEach(word => {
       var start = Number(word.getAttribute('data-flow-word-start')) || 0;
       var end = Math.max(start + .04,Number(word.getAttribute('data-flow-word-end')) || start + .2);
       var wordProgress = Math.max(0,Math.min(1,(currentTime - start) / (end - start)));
-      word.style.setProperty('--flow-word-progress',wordProgress.toFixed(3));
+      var value = wordProgress.toFixed(3);
+      if(word.style.getPropertyValue('--flow-word-progress') === value) return;
+      word.style.setProperty('--flow-word-progress',value);
       word.classList.toggle('is-current',wordProgress > 0 && wordProgress < 1);
       word.classList.toggle('is-past',wordProgress >= 1);
     });
@@ -1448,9 +1460,9 @@
   }
 
   function focusNextUnsureLyric() {
-    var rows = Array.from(document.querySelectorAll('.enrichment-lyric-edit-row.is-unsure'));
+    var rows = Array.from(document.querySelectorAll('.transcript-cue.is-unsure'));
     if(!rows.length) return showAppNotice('No unsure lyric lines in this draft.');
-    var active = document.activeElement?.closest?.('.enrichment-lyric-edit-row');
+    var active = document.activeElement?.closest?.('.transcript-cue');
     var index = active ? rows.indexOf(active) : -1;
     var next = rows[(index + 1) % rows.length];
     next.scrollIntoView({ behavior:'smooth',block:'center' });
@@ -1597,36 +1609,36 @@
     var lineHtml = lines.map((line,index) => {
       var evidence = enrichmentLyricEvidence(suggestion.payload,line);
       if(evidence.unsure) unsureCount++;
-      var certaintyText = evidence.confidence === null ? '?' : `? ${Math.round(evidence.confidence * 100)}%`;
+      var certaintyText = 'check this line';
       var certaintyTitle = evidence.reason || (evidence.words.length ? `Unsure words: ${evidence.words.join(', ')}` : 'Low-confidence transcription. Listen and correct this line.');
       var glow = normalizeLyricGlow(line.glow,line.lane);
       var speed = normalizeLyricSpeed(line.speed);
-      return `<div class="enrichment-lyric-edit-row${evidence.unsure ? ' is-unsure' : ''}${index === enrichmentFocusedLineIndex ? ' is-selected-line' : ''}" data-enrichment-lyric-row${evidence.unsure ? ' data-unsure="true"' : ''} onclick="setEnrichmentFocusedLine(${index})">
-      <button type="button" onclick="seekEnrichmentLyric('${escapeAttr(suggestion.id)}',${Number(line.time).toFixed(3)})" title="seek to this line">${escapeHtml(enrichmentTimeText(line.time))}</button>
-      <input data-lyric-time type="text" inputmode="decimal" value="${escapeAttr(enrichmentTimeText(line.time))}" aria-label="line timestamp" oninput="scheduleEnrichmentDraftCapture()">
-      <select data-lyric-lane aria-label="vocal lane" onchange="scheduleEnrichmentDraftCapture()">${['main','lead','adlib','bg','effect'].map(lane => `<option value="${lane}"${lane === line.lane ? ' selected' : ''}>${lane}</option>`).join('')}</select>
-      <span class="enrichment-lyric-certainty" title="${escapeAttr(certaintyTitle)}"${evidence.unsure ? '' : ' aria-hidden="true"'}>${evidence.unsure ? escapeHtml(certaintyText) : ''}</span>
+      return `<div class="transcript-cue${evidence.unsure ? ' is-unsure' : ''}${index === enrichmentFocusedLineIndex ? ' is-selected-line' : ''}" data-enrichment-lyric-row data-original-time="${escapeAttr(enrichmentTimeText(line.time))}"${evidence.unsure ? ' data-unsure="true"' : ''} onclick="setEnrichmentFocusedLine(${index})">
+      <button class="cue-play" type="button" onclick="seekEnrichmentLyric('${escapeAttr(suggestion.id)}',parseLyricTime(this.closest('[data-enrichment-lyric-row]').querySelector('[data-lyric-time]').value) ?? ${Number(line.time).toFixed(3)})" title="play from this line" aria-label="play from ${escapeAttr(enrichmentTimeText(line.time))}">&#9654;</button>
+      <label class="cue-timestamp"><span>time</span><input data-lyric-time type="text" inputmode="decimal" value="${escapeAttr(enrichmentTimeText(line.time))}" aria-label="line ${index + 1} start time" oninput="validateEnrichmentLyricTime(this);scheduleEnrichmentDraftCapture()"></label>
       <textarea data-lyric-text rows="1" maxlength="500" aria-label="lyric text" oninput="resizeEnrichmentLyricTextarea(this);syncEnrichmentWordTiming(this);scheduleEnrichmentDraftCapture()">${escapeHtml(line.text)}</textarea>
-      <div class="enrichment-line-effects" aria-label="line appearance">
+      <span class="enrichment-lyric-certainty" title="${escapeAttr(certaintyTitle)}"${evidence.unsure ? '' : ' aria-hidden="true"'}>${evidence.unsure ? escapeHtml(certaintyText) : ''}</span>
+      <details class="cue-options"><summary aria-label="more options for lyric line ${index + 1}">more</summary><div class="enrichment-line-effects">
+      <label><span>vocal lane</span><select data-lyric-lane aria-label="vocal lane" onchange="scheduleEnrichmentDraftCapture()">${['main','lead','adlib','bg','effect'].map(lane => `<option value="${lane}"${lane === line.lane ? ' selected' : ''}>${lane}</option>`).join('')}</select></label>
         <label><span>glow</span><select data-lyric-glow aria-label="line glow" onchange="scheduleEnrichmentDraftCapture()">${['off','soft','normal','high'].map(value => `<option value="${value}"${value === glow ? ' selected' : ''}>${value}</option>`).join('')}</select></label>
         <label><span>speed</span><select data-lyric-speed aria-label="line motion speed" onchange="scheduleEnrichmentDraftCapture()">${['still','slow','normal','fast'].map(value => `<option value="${value}"${value === speed ? ' selected' : ''}>${value}</option>`).join('')}</select></label>
         ${enrichmentWordTimingHtml(line)}
-      </div>
-      <button type="button" onclick="removeEnrichmentLyricLine(${index})" aria-label="remove line">x</button>
+      <button type="button" onclick="removeEnrichmentLyricLine(${index})" aria-label="remove line">remove line</button>
+      </div></details>
     </div>`;
     }).join('');
-    var comparison = accepted ? `<details class="enrichment-lyrics-compare"><summary>compare accepted lyrics / ${parseSyncedLyrics(accepted).length} lines</summary><div><section><small>currently accepted</small><pre>${escapeHtml(accepted)}</pre></section><section><small>private draft</small><pre>${escapeHtml(enrichmentEditorDraft)}</pre></section></div></details>` : '<div class="enrichment-no-accepted">No accepted transcript exists for this revision yet.</div>';
+    var comparison = accepted ? `<details class="enrichment-lyrics-compare"><summary>compare accepted lyrics / ${parseSyncedLyrics(accepted).length} lines</summary><div><section><small>currently accepted</small><pre>${escapeHtml(accepted)}</pre></section><section><small>private draft</small><pre>${escapeHtml(enrichmentEditorDraft)}</pre></section></div></details>` : '';
     return `<div class="enrichment-lyrics-editor">
       <div class="enrichment-editor-dock">
-        ${enrichmentLyricFlowHtml(suggestion,row,lines)}
-        <div class="enrichment-wave"><canvas id="enrichmentWaveform"></canvas><span>click a timestamp to seek / the real player remains the audio source</span></div>
-        <div class="enrichment-editor-tools"><button class="enrichment-review-play" type="button" onclick="toggleEnrichmentReviewPlayback('${escapeAttr(suggestion.id)}')">play / pause</button><button class="enrichment-unsure-jump" type="button" onclick="focusNextUnsureLyric()"${unsureCount ? '' : ' disabled'}>next unsure / ${unsureCount}</button><button type="button" onclick="cleanEnrichmentLyricBreaks()">reflow broken lines</button><button type="button" onclick="joinFocusedEnrichmentLyricLine()">join selected + next</button><button type="button" onclick="undoEnrichmentLineBreakEdit()"${enrichmentLineBreakUndoSuggestionId === suggestion.id && enrichmentLineBreakUndoDraft ? '' : ' disabled'}>undo reflow</button><button type="button" onclick="resetEnrichmentLyricsToSuggestion()">reset AI draft</button><button type="button" onclick="addEnrichmentLyricLine('main',false)">+ lead line</button><button type="button" onclick="addEnrichmentLyricLine('adlib',false)">+ adlib</button><button type="button" onclick="addEnrichmentLyricLine('main',true)">+ instrumental pause</button><button type="button" onclick="previewEnrichmentLyrics('${escapeAttr(suggestion.id)}')">preview in lyrics mode</button></div>
+        <div class="enrichment-editor-tools"><button class="enrichment-review-play" type="button" onclick="toggleEnrichmentReviewPlayback('${escapeAttr(suggestion.id)}')">play / pause</button><button class="enrichment-unsure-jump" type="button" onclick="focusNextUnsureLyric()"${unsureCount ? '' : ' disabled'}>check unsure (${unsureCount})</button><details class="enrichment-extra-tools"><summary>more tools</summary><div><button type="button" onclick="cleanEnrichmentLyricBreaks()">fix broken lines</button><button type="button" onclick="joinFocusedEnrichmentLyricLine()">join with next</button><button type="button" onclick="undoEnrichmentLineBreakEdit()"${enrichmentLineBreakUndoSuggestionId === suggestion.id && enrichmentLineBreakUndoDraft ? '' : ' disabled'}>undo</button><button type="button" onclick="resetEnrichmentLyricsToSuggestion()">reset draft</button><button type="button" onclick="addEnrichmentLyricLine('adlib',false)">+ adlib</button><button type="button" onclick="addEnrichmentLyricLine('main',true)">+ pause</button><button type="button" onclick="previewEnrichmentLyrics('${escapeAttr(suggestion.id)}')">preview lyrics</button></div></details></div>
       </div>
-      <div class="enrichment-lyric-column-head" aria-hidden="true"><span>seek</span><span>timestamp</span><span>lane</span><span>confidence</span><span>lyric</span><span>appearance</span><span>remove</span></div>
+      <h3 class="transcript-heading">lyrics <small>${lines.length} lines · edit a time or press play to hear it</small></h3>
       <div class="enrichment-lyric-rows">${lineHtml || '<div class="enrichment-empty compact">The model returned no timed vocal lines. Add a line or mark the revision instrumental.</div>'}</div>
-      <details class="enrichment-raw-draft"><summary>edit Akrasia synced text directly</summary><textarea id="enrichmentLyricsRaw" rows="10" oninput="captureEnrichmentRawDraft(this.value)">${escapeHtml(enrichmentEditorDraft)}</textarea><button type="button" onclick="applyRawEnrichmentLyrics()">apply raw edit</button></details>
+      <button class="enrichment-add-line" type="button" onclick="addEnrichmentLyricLine('main',false)">+ add a line</button>
+      <details class="enrichment-timing-map" ontoggle="if(this.open) updateEnrichmentLyricFlow(true)"><summary>timing map</summary>${enrichmentLyricFlowHtml(suggestion,row,lines)}</details>
+      <details class="enrichment-raw-draft"><summary>advanced text editor</summary><textarea id="enrichmentLyricsRaw" rows="10" oninput="captureEnrichmentRawDraft(this.value)">${escapeHtml(enrichmentEditorDraft)}</textarea><button type="button" onclick="applyRawEnrichmentLyrics()">apply raw edit</button></details>
       ${comparison}
-      <div class="enrichment-editor-commit"><span>local recovery stays on while you edit</span><button type="button" onclick="saveEnrichmentLyricsDraft('${escapeAttr(suggestion.id)}')">save private draft</button><button class="primary" type="button" onclick="acceptEnrichmentLyrics('${escapeAttr(suggestion.id)}')">accept edited lyrics</button></div>
+      <div class="enrichment-editor-commit"><button type="button" onclick="saveEnrichmentLyricsDraft('${escapeAttr(suggestion.id)}')">save draft</button><button class="primary" type="button" onclick="acceptEnrichmentLyrics('${escapeAttr(suggestion.id)}')">accept lyrics</button></div>
     </div>`;
   }
 
@@ -1637,10 +1649,32 @@
   }
 
   function resizeAllEnrichmentLyricTextareas() {
-    document.querySelectorAll('.enrichment-lyric-edit-row textarea').forEach(resizeEnrichmentLyricTextarea);
+    var fields = Array.from(document.querySelectorAll('.transcript-cue textarea'));
+    fields.forEach(field => field.style.height = 'auto');
+    var heights = fields.map(field => Math.min(190,Math.max(44,field.scrollHeight)));
+    fields.forEach((field,index) => field.style.height = heights[index] + 'px');
+  }
+
+  function validateEnrichmentLyricTime(input) {
+    if(!input) return true;
+    var valid = parseLyricTime(input.value) !== null;
+    input.setCustomValidity(valid ? '' : 'Enter a time such as 0:12.50.');
+    input.closest('[data-enrichment-lyric-row]')?.classList.toggle('has-invalid-time',!valid);
+    return valid;
+  }
+
+  function validateEnrichmentLyricTimes() {
+    var fields = Array.from(document.querySelectorAll('[data-enrichment-lyric-row] [data-lyric-time]'));
+    var invalid = fields.find(field => !validateEnrichmentLyricTime(field));
+    if(!invalid) return true;
+    invalid.focus();
+    invalid.reportValidity();
+    return false;
   }
 
   function collectEnrichmentLyricsEditor() {
+    var raw = document.getElementById('enrichmentLyricsRaw');
+    if(raw?.dataset.edited) return cleanSyncedLyrics(raw.value);
     var rows = Array.from(document.querySelectorAll('[data-enrichment-lyric-row]'));
     if(!rows.length) return cleanSyncedLyrics(enrichmentEditorDraft);
     return serializeEnrichmentDraftLines(rows.map(row => {
@@ -1649,7 +1683,7 @@
       var controls = Array.from(row.querySelectorAll('[data-lyric-word-speed]'));
       var storedWords = enrichmentWordSettingsFromDetails(row.querySelector('.enrichment-word-timing'));
       return {
-        time:parseLyricTime(row.querySelector('[data-lyric-time]')?.value),
+        time:parseLyricTime(row.querySelector('[data-lyric-time]')?.value) ?? parseLyricTime(row.dataset.originalTime),
         lane:row.querySelector('[data-lyric-lane]')?.value || 'main',
         glow:row.querySelector('[data-lyric-glow]')?.value || 'soft',
         speed:row.querySelector('[data-lyric-speed]')?.value || 'slow',
@@ -1663,10 +1697,11 @@
   }
 
   function applyRawEnrichmentLyrics() {
-    enrichmentEditorDraft = cleanSyncedLyrics(document.getElementById('enrichmentLyricsRaw')?.value || enrichmentEditorDraft);
+    window.clearTimeout(enrichmentDraftSaveTimer);
+    enrichmentEditorDraft = cleanSyncedLyrics(document.getElementById('enrichmentLyricsRaw')?.value ?? enrichmentEditorDraft);
     saveEnrichmentLocalDraft(enrichmentSelectedSuggestionId,enrichmentEditorDraft);
     renderEnrichmentInspector();
-    window.setTimeout(drawEnrichmentReviewWaveform,0);
+    window.setTimeout(() => updateEnrichmentLyricFlow(),0);
   }
 
   function addEnrichmentLyricLine(lane,pause) {
@@ -1675,7 +1710,7 @@
     enrichmentEditorDraft += `${enrichmentEditorDraft ? '\n' : ''}[${enrichmentTimeText(time)}] ${pause ? '...' : lane === 'main' ? 'new line' : `[${lane}] new line`}`;
     saveEnrichmentLocalDraft(enrichmentSelectedSuggestionId,enrichmentEditorDraft);
     renderEnrichmentInspector();
-    document.querySelector('.enrichment-lyric-edit-row:last-child textarea')?.focus();
+    document.querySelector('.transcript-cue:last-child textarea')?.focus();
   }
 
   function removeEnrichmentLyricLine(index) {
@@ -1699,20 +1734,9 @@
     },needsTrack ? 120 : 0);
   }
 
-  function drawEnrichmentReviewWaveform() {
-    updateEnrichmentLyricFlow();
-    var canvas = document.getElementById('enrichmentWaveform');
-    if(!canvas || typeof drawWaveformCanvas !== 'function') return;
-    var suggestion = enrichmentSuggestionById(enrichmentSelectedSuggestionId);
-    var row = enrichmentRowForSuggestion(suggestion);
-    var activeQueueRow = audioQueue[queueIndex];
-    var active = Boolean(row && activeQueueRow && canonicalRow(activeQueueRow) === canonicalRow(row));
-    var progress = active && currentAudio?.duration ? currentAudio.currentTime / currentAudio.duration * 100 : 0;
-    drawWaveformCanvas(canvas,active ? activeWaveformPeaks : fallbackWaveformPeaks(worldRowKey(row) || suggestion?.id || 'review'),progress);
-  }
-
   async function saveEnrichmentLyricsDraft(id) {
     if(!requireAdmin()) return;
+    if(!document.getElementById('enrichmentLyricsRaw')?.dataset.edited && !validateEnrichmentLyricTimes()) return;
     var suggestion;
     try { suggestion = await ensureEnrichmentSuggestionPayload(id); }
     catch(error) { return showAppNotice(cleanSingleLine(error.message || 'Private suggestion could not be loaded.',240),'error'); }
@@ -1789,6 +1813,7 @@
 
   async function acceptEnrichmentLyrics(id) {
     if(!requireAdmin()) return;
+    if(!document.getElementById('enrichmentLyricsRaw')?.dataset.edited && !validateEnrichmentLyricTimes()) return;
     var suggestion;
     try { suggestion = await ensureEnrichmentSuggestionPayload(id); }
     catch(error) { return showAppNotice(cleanSingleLine(error.message || 'Private suggestion could not be loaded.',240),'error'); }
@@ -2241,8 +2266,8 @@
     };
   }
 
-  function deriveArchiveEraGuesses() {
-    var entries = archiveEraWorldEntries();
+  function deriveArchiveEraGuesses(entries) {
+    entries = entries || archiveEraWorldEntries();
     var candidates = [];
     var signalGroups = new Map();
     var dayGroups = new Map();
@@ -2530,10 +2555,7 @@
   }
 
   function openCreativeEraFromArchive(id) {
-    openWorldsHub('eras');
-    window.setTimeout(function(){
-      if(document.getElementById('worldsViewport')?.classList.contains('active')) openCreativeEraWorld(id);
-    },140);
+    openWorldsHub('eras', id);
   }
 
   function openArchiveEraSuggestionReview(id) {
@@ -2581,7 +2603,7 @@
     var era = item.era;
     var cover = era.resolved_cover_url || era.cover_url;
     var chapterLabel = item.children.length ? ` / ${item.children.length} chapter${item.children.length === 1 ? '' : 's'}` : '';
-    return `<details class="archive-era-home-card" style="--era-color:${escapeAttr(era.accent_color || '#ffffff')}"><summary>${cover ? `<img src="${escapeAttr(cover)}" alt="" onerror="this.remove()">` : '<span class="archive-era-home-field"></span>'}<span class="archive-era-home-copy"><small>${escapeHtml(era.visibility)} / ${escapeHtml(era.start_date || 'open beginning')}</small><strong>${escapeHtml(era.name)}</strong><span>${item.worlds.length} song${item.worlds.length === 1 ? '' : 's'} / ${item.rows.length} files${chapterLabel}</span></span><i>enter</i></summary><div class="archive-era-home-detail"><p>${escapeHtml(era.description || (!era.notes ? 'This archive era has no note yet.' : ''))}</p>${archiveEraJournalHtml(era,true)}${archiveSubEraTilesHtml(era.id,entries,'home')}${archiveEraGuessWorldsHtml({ worlds:item.worlds },12)}${item.looseCount ? `<span class="era-world-more">${item.looseCount} additional note${item.looseCount === 1 ? '' : 's'}, visual${item.looseCount === 1 ? '' : 's'}, or loose artifact${item.looseCount === 1 ? '' : 's'} also belong to this era.</span>` : ''}<button type="button" onclick="openCreativeEraFromArchive('${escapeAttr(era.id)}')">enter ${escapeHtml(era.name)}</button></div></details>`;
+    return `<details class="archive-era-home-card" style="--era-color:${escapeAttr(era.accent_color || '#ffffff')}"><summary>${cover ? `<img src="${escapeAttr(cover)}" alt="" onerror="this.remove()">` : '<span class="archive-era-home-field"></span>'}<span class="archive-era-home-copy"><small>${escapeHtml(era.visibility)} / ${escapeHtml(era.start_date || 'open beginning')}</small><strong>${escapeHtml(era.name)}</strong><span>${item.worlds.length} song${item.worlds.length === 1 ? '' : 's'} / ${item.rows.length} files${chapterLabel}</span></span><i>open era</i></summary><div class="archive-era-home-detail"><p>${escapeHtml(era.description || (!era.notes ? 'This archive era has no note yet.' : ''))}</p>${archiveEraJournalHtml(era,true)}${archiveSubEraTilesHtml(era.id,entries,'home')}${archiveEraGuessWorldsHtml({ worlds:item.worlds },12)}${item.looseCount ? `<span class="era-world-more">${item.looseCount} additional note${item.looseCount === 1 ? '' : 's'}, visual${item.looseCount === 1 ? '' : 's'}, or loose artifact${item.looseCount === 1 ? '' : 's'} also belong to this era.</span>` : ''}<button type="button" onclick="openCreativeEraFromArchive('${escapeAttr(era.id)}')">open full era</button></div></details>`;
   }
 
   function renderArchiveEraShelf() {
@@ -2592,9 +2614,9 @@
       shelf.innerHTML = '';
       return;
     }
-    var entries = archiveEraWorldEntries();
+    var entries = isAdmin ? archiveEraWorldEntries() : worldGroups().filter(group => group.audio.length);
     var accepted = archiveEraRoots().map(era => archiveEraHomeItem(era,entries));
-    var allGuesses = isAdmin ? deriveArchiveEraGuesses() : [];
+    var allGuesses = isAdmin ? deriveArchiveEraGuesses(entries) : [];
     var guesses = allGuesses.slice(0,6);
     if(!accepted.length && !guesses.length) {
       shelf.hidden = true;
@@ -2602,6 +2624,11 @@
       return;
     }
     if(isAdmin) enrichmentEraGuesses = allGuesses;
+    if(!isAdmin) {
+      shelf.hidden = false;
+      shelf.innerHTML = `<section class="era-library shelf"><header><h2>eras</h2><button class="story-link" onclick="openWorldsHub('eras')">all eras &rarr;</button></header><div class="era-portals">${accepted.slice(0,3).map(item => eraPortal(item.era,item.rows,item.worlds.length)).join('')}</div></section>`;
+      return;
+    }
     var acceptedHtml = accepted.map(item => archiveEraHomeCardHtml(item,entries)).join('');
     var guessHtml = guesses.map(guess => {
       var parent = archiveEraSuggestedParent(guess);
@@ -2610,7 +2637,7 @@
     var assignedKeys = new Set(accepted.flatMap(item => item.worlds.map(world => world.key)));
     var subEraCount = Math.max(0,archiveEnrichment.eras.length - accepted.length);
     shelf.hidden = false;
-    shelf.innerHTML = `<header class="archive-era-home-head"><div><small>archive / eras</small><strong>creative worlds with chapters inside them.</strong><span>Songs keep the era where they began. Sessions, batches, and phases can live inside something larger.</span></div><div><span>${accepted.length} main era${accepted.length === 1 ? '' : 's'}</span><span>${subEraCount} sub-era${subEraCount === 1 ? '' : 's'}</span><span>${assignedKeys.size} songs placed</span>${isAdmin ? '<button type="button" onclick="openAdminReviewTool(\'eras\')">manage eras</button>' : ''}</div></header><div class="archive-era-home-list">${acceptedHtml}${guessHtml}</div>`;
+    shelf.innerHTML = `<header class="archive-era-home-head"><div><strong>creative eras</strong></div><div><span>${accepted.length} main era${accepted.length === 1 ? '' : 's'}</span><span>${subEraCount} sub-era${subEraCount === 1 ? '' : 's'}</span><span>${assignedKeys.size} songs placed</span>${isAdmin ? '<button type="button" onclick="openAdminReviewTool(\'eras\')">manage eras</button>' : ''}</div></header><div class="archive-era-home-list">${acceptedHtml}${guessHtml}</div>`;
   }
 
   function archiveEraManagerBranchHtml(era,entries,depth) {
@@ -3059,68 +3086,91 @@
     });
   }
 
-  function creativeEraChapterCardsHtml(parentId,entries) {
-    var children = archiveEraChildren(parentId);
-    if(!children.length) return '';
-    return `<section class="creative-era-chapters"><header><div><small>chapters inside this era</small><strong>${children.length} sub-era${children.length === 1 ? '' : 's'}</strong></div><span>sessions, batches, and phases keep their own identity here.</span></header><div class="creative-era-chapter-grid">${children.map((child,index) => {
-      var cover = child.resolved_cover_url || child.cover_url;
-      var worlds = archiveEraTreeEntries(child.id,entries);
-      var rows = archiveEraTreeRows(child.id);
-      var grandchildren = archiveEraChildren(child.id);
-      return `<button class="creative-era-chapter" type="button" style="--era-color:${escapeAttr(child.accent_color || '#ffffff')};--chapter-index:${index}" onclick="openCreativeEraWorld('${escapeAttr(child.id)}')">${cover ? `<img src="${escapeAttr(cover)}" alt="" onerror="this.remove()">` : '<span class="creative-era-chapter-field"></span>'}<span class="creative-era-chapter-copy"><small>${escapeHtml(child.start_date || 'open beginning')}${grandchildren.length ? ` / ${grandchildren.length} nested` : ''}</small><strong>${escapeHtml(child.name)}</strong><span>${escapeHtml(archiveEraJournalText(child) || `A chapter inside ${archiveEnrichment.erasById.get(parentId)?.name || 'this era'}.`)}</span><em>${worlds.length} song${worlds.length === 1 ? '' : 's'} / ${rows.length} files</em></span><i>enter chapter</i></button>`;
-    }).join('')}</div></section>`;
+  function eraDateCaption(era) {
+    return [era.start_date,era.end_date].filter(Boolean).map(date => {
+      var value = new Date(date + 'T12:00:00');
+      return Number.isFinite(value.getTime()) ? value.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : date;
+    }).join(' – ');
+  }
+
+  function eraArtwork(era, rows) {
+    return era.resolved_cover_url || era.cover_url ||
+      rowMediaUrl(rows.find(row => row.dataset.type === 'image')) || worldCoverForRows(rows);
+  }
+
+  function eraPalette(era) {
+    return explicitSongAccent(era.accent_color) || deterministicSongAccent(era.id || era.name);
+  }
+
+  function eraPoster(era, rows) {
+    var art = eraArtwork(era,rows);
+    return `<div class="era-poster" aria-hidden="true"><div class="era-grooves"></div><div class="era-print"><b>${escapeHtml(era.name.slice(0,2))}</b>${art ? `<img src="${escapeAttr(art)}" alt="" onerror="this.remove()">` : ''}</div></div>`;
+  }
+
+  function eraPortal(era,rows,count) {
+    return `<button class="era-portal" style="--ink:${escapeAttr(eraPalette(era))}" type="button" data-era="${escapeAttr(era.id)}" onclick="openCreativeEraFromArchive(this.dataset.era)">
+      ${eraPoster(era,rows)}<span class="era-portal-copy"><small>${escapeHtml(eraDateCaption(era))}</small><strong>${escapeHtml(era.name)}</strong><span>${escapeHtml(archiveEraJournalText(era))}</span><em>explore era &rarr;${count ? ` &nbsp;·&nbsp; ${count} song${count === 1 ? '' : 's'}` : ''}</em></span></button>`;
   }
 
   function renderCreativeErasWorlds() {
     var body = document.getElementById('worldsBody');
-    if(!body) return;
-    var entries = archiveEraWorldEntries();
-    var assigned = entries.filter(entry => entry.hasConfirmedPrimary);
-    var unassigned = entries.filter(entry => !entry.hasConfirmedPrimary);
-    var roots = archiveEraRoots();
-    var portals = roots.map((era,index) => {
+    setAppSection('eras');
+    var entries = worldGroups().filter(group => group.audio.length);
+    var assignedKeys = new Set();
+    var tiles = archiveEraRoots().map(era => {
       var rows = archiveEraTreeRows(era.id);
-      var worlds = archiveEraTreeEntries(era.id,entries);
-      var children = archiveEraChildren(era.id);
-      var cover = era.resolved_cover_url || era.cover_url;
-      var directWorlds = archiveEraEntriesForId(era.id,entries);
-      var chapterHtml = children.length ? `<div class="creative-era-portal-chapters">${children.map((child,childIndex) => {
-        var childCover = child.resolved_cover_url || child.cover_url;
-        var childWorlds = archiveEraTreeEntries(child.id,entries);
-        return `<button type="button" style="--chapter-index:${childIndex}" onclick="openCreativeEraWorld('${escapeAttr(child.id)}')">${childCover ? `<img src="${escapeAttr(childCover)}" alt="" onerror="this.remove()">` : '<span></span>'}<i>${escapeHtml(child.name)}</i><small>${childWorlds.length} songs</small></button>`;
-      }).join('')}</div>` : '';
-      return `<article class="creative-era-portal" style="--era-color:${escapeAttr(era.accent_color || '#ffffff')};--era-index:${index}"><button class="creative-era-portal-main" type="button" onclick="openCreativeEraWorld('${escapeAttr(era.id)}')"><span class="creative-era-portal-media">${cover ? `<img src="${escapeAttr(cover)}" alt="" onerror="this.remove()">` : '<span class="creative-era-field"></span>'}</span><span class="creative-era-portal-shade"></span><span class="creative-era-portal-copy"><small>main era ${String(index + 1).padStart(2,'0')} / ${escapeHtml(`${era.start_date || 'open beginning'} to ${era.end_date || 'open ending'}`)}</small><strong>${escapeHtml(era.name)}</strong><span>${escapeHtml(archiveEraJournalText(era) || 'Artist-defined archive era.')}</span><em>${worlds.length} song${worlds.length === 1 ? '' : 's'} / ${rows.length} connected files / ${children.length} chapter${children.length === 1 ? '' : 's'}${directWorlds.length ? ` / ${directWorlds.length} songs at the main level` : ''}</em></span><i>enter world</i></button>${chapterHtml}</article>`;
+      var songs = archiveEraTreeEntries(era.id,entries);
+      songs.forEach(group => assignedKeys.add(group.key));
+      return eraPortal(era,rows,songs.length);
     }).join('');
-    body.innerHTML = `<section class="worlds-intro creative-era-intro"><div class="worlds-intro-copy"><div class="worlds-kicker">creative eras / worlds with chapters</div><h1 class="worlds-title">the archive changes when angel changes.</h1><p class="worlds-copy">Albums can hold sessions. Sessions can hold batches. A song keeps the most specific place where it began, while every larger world gathers the history underneath it.</p></div><div class="world-summary"><div>main eras<strong>${roots.length}</strong></div><div>sub-eras<strong>${Math.max(0,archiveEnrichment.eras.length - roots.length)}</strong></div><div>placed songs<strong>${assigned.length}</strong></div></div></section><section class="creative-era-portals">${portals || '<div class="world-empty">No public creative eras have been defined yet. The normal archive and timeline remain complete.</div>'}</section>${unassigned.length ? `<section class="world-section creative-era-unassigned"><div class="world-section-head"><h3>outside an era</h3><span>${unassigned.length} songs still need a starting era</span></div>${archiveEraGuessWorldsHtml({ worlds:unassigned },40)}</section>` : ''}`;
+    var outside = entries.filter(group => !assignedKeys.has(group.key));
+    body.innerHTML = `<section class="era-library"><h1>eras</h1><div class="era-portals">${tiles || '<p>No eras have been published yet.</p>'}</div>${outside.length ? `<details class="era-outside"><summary>more songs (${outside.length})</summary>${outside.map(group => songStoryButton(group)).join('')}</details>` : ''}</section>`;
+    body.scrollTop = 0;
+  }
+
+  function songStoryButton(group) {
+    return `<button class="story-link" type="button" data-song="${escapeAttr(group.key)}" onclick="openSongWorld(this.dataset.song,'overview')">${escapeHtml(group.title)} &rarr;</button>`;
+  }
+
+  function eraTrackHtml(group,rows,eraId) {
+    var audio = group.audio.filter(row => rows.has(row));
+    var lead = audio.at(-1);
+    var date = audio[0]?.dataset.assetDate;
+    var history = audio.length > 1 ? `<details class="era-takes"><summary>hear the versions</summary><ol>${audio.map(row => {
+      var label = [row.dataset.ver,row.dataset.assetDate && displayDateFromISO(row.dataset.assetDate)].filter(Boolean).join(' · ');
+      return `<li><button type="button" data-track="${escapeAttr(worldRowKey(row))}" onclick="openWorldAsset(this.dataset.track)">▷ ${escapeHtml(label)}</button>${row.dataset.notes ? `<p>${escapeHtml(row.dataset.notes)}</p>` : ''}</li>`;
+    }).join('')}</ol></details>` : '';
+    return `<article class="era-track"><div class="era-track-line">${group.cover ? `<img loading="lazy" src="${escapeAttr(group.cover)}" alt="" onerror="this.hidden=true">` : ''}<div>${songStoryButton(group)}<p>${escapeHtml([date && displayDateFromISO(date), audio.length && `${audio.length} recording${audio.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</p></div>${lead ? `<button class="listen-disc" aria-label="play ${escapeAttr(group.title)}" data-track="${escapeAttr(worldRowKey(lead))}" onclick="openWorldAsset(this.dataset.track)">▶</button>` : ''}</div>${history}</article>`;
   }
 
   function openCreativeEraWorld(id) {
     var era = archiveEnrichment.erasById.get(id);
+    if(!era) return renderCreativeErasWorlds();
+    worldsCurrentView = 'eras';
+    setAppSection('eras');
     var body = document.getElementById('worldsBody');
-    if(!era || !body) return;
-    var entries = archiveEraWorldEntries();
-    var directRows = eraRows(id).sort((a,b) => String(a.getAttribute('data-date') || '').localeCompare(String(b.getAttribute('data-date') || '')));
-    var treeRows = archiveEraTreeRows(id).sort((a,b) => String(a.getAttribute('data-date') || '').localeCompare(String(b.getAttribute('data-date') || '')));
-    var treeWorlds = archiveEraTreeEntries(id,entries);
-    var assignedIds = new Set(directRows.map(row => row.getAttribute('data-id')).filter(Boolean));
-    var coveredIds = new Set();
-    var groups = archiveEraEntriesForId(id,entries).map(entry => {
-      var assignedRows = entry.rows.filter(row => assignedIds.has(row.getAttribute('data-id')));
-      assignedRows.forEach(row => coveredIds.add(row.getAttribute('data-id')));
-      return { entry,rows:assignedRows };
-    }).filter(group => group.rows.length);
-    var looseRows = directRows.filter(row => !coveredIds.has(row.getAttribute('data-id')));
-    var cover = era.resolved_cover_url || era.cover_url;
-    var groupHtml = groups.map(group => `<section class="world-section creative-era-song-group"><div class="world-section-head creative-era-song-head"><div><h3>${escapeHtml(group.entry.title)}</h3><span>began ${escapeHtml(group.entry.originDate || 'undated')} / ${group.rows.length} assigned files</span></div>${isAdmin ? `<button class="creative-era-song-remove" type="button" onclick="removeWorldFromArchiveEra('${escapeAttr(id)}',decodeURIComponent('${encodeURIComponent(group.entry.key)}'),this)">remove from era</button>` : ''}</div><div class="world-file-list">${group.rows.map((row,index) => worldFileHtml(row,index)).join('')}</div></section>`).join('');
-    var looseHtml = looseRows.length ? `<section class="world-section creative-era-loose"><div class="world-section-head"><h3>notes, visuals + loose artifacts</h3><span>${looseRows.length} files assigned directly to this era</span></div><div class="world-file-list">${looseRows.map((row,index) => `<div class="creative-era-loose-row">${worldFileHtml(row,index)}${isAdmin ? `<button type="button" onclick="removeAssetFromArchiveEra('${escapeAttr(id)}','${escapeAttr(row.getAttribute('data-id'))}',this)">remove from era</button>` : ''}</div>`).join('')}</div></section>` : '';
+    var rows = archiveEraTreeRows(id);
+    var inEra = new Set(rows);
+    var songs = archiveEraTreeEntries(id,worldGroups().filter(group => group.audio.length));
+    var photos = rows.filter(row => ['image','video'].includes(row.dataset.type));
+    var notes = rows.filter(row => row.dataset.type === 'text');
+    var tracks = songs.map(group => eraTrackHtml(group,inEra,id)).join('');
+    var children = archiveEraChildren(id).map(child => eraPortal(child,archiveEraTreeRows(child.id))).join('');
     var ancestors = archiveEraAncestors(id);
-    var breadcrumb = ancestors.map(parent => `<button type="button" onclick="openCreativeEraWorld('${escapeAttr(parent.id)}')">${escapeHtml(parent.name)}</button><span>/</span>`).join('');
-    var parent = ancestors[ancestors.length - 1] || null;
-    var directWorldCount = groups.length;
-    var chapterHtml = creativeEraChapterCardsHtml(id,entries);
-    var emptyDirect = !groupHtml && !looseHtml ? `<div class="world-empty creative-era-direct-empty">${archiveEraChildren(id).length ? 'This level holds its history through the chapters below. Enter a sub-era to see its direct songs and artifacts.' : 'This era is defined, but no public archive revisions are assigned yet.'}</div>` : '';
-    body.innerHTML = `<section class="creative-era-detail" style="--era-color:${escapeAttr(era.accent_color || '#ffffff')}"><nav class="creative-era-breadcrumb"><button type="button" onclick="renderCreativeErasWorlds()">all eras</button><span>/</span>${breadcrumb}<strong>${escapeHtml(era.name)}</strong></nav><div class="creative-era-detail-hero"><span class="creative-era-detail-backdrop">${cover ? `<img src="${escapeAttr(cover)}" alt="" onerror="this.remove()">` : '<span></span>'}</span><span class="creative-era-detail-veil"></span><div class="creative-era-detail-cover">${cover ? `<img src="${escapeAttr(cover)}" alt="" onerror="this.remove()">` : '<span></span>'}</div><div class="creative-era-detail-copy"><small>${parent ? `sub-era inside ${escapeHtml(parent.name)}` : 'main creative era'} / ${escapeHtml(`${era.start_date || 'open beginning'} to ${era.end_date || 'open ending'}`)}</small><h1>${escapeHtml(era.name)}</h1><p>${escapeHtml(era.description || (!era.notes ? 'This era has no public note yet.' : ''))}</p><div class="creative-era-detail-stats"><span>all songs<strong>${treeWorlds.length}</strong></span><span>all files<strong>${treeRows.length}</strong></span><span>direct songs<strong>${directWorldCount}</strong></span><span>chapters<strong>${archiveEraChildren(id).length}</strong></span></div></div><button type="button" class="creative-era-back" onclick="${parent ? `openCreativeEraWorld('${escapeAttr(parent.id)}')` : 'renderCreativeErasWorlds()'}">${parent ? `back to ${escapeHtml(parent.name)}` : 'back to all eras'}</button></div>${archiveEraJournalHtml(era,false)}${chapterHtml}<section class="creative-era-direct"><header><small>${archiveEraChildren(id).length ? 'at this level' : 'inside this era'}</small><strong>songs and artifacts placed directly in ${escapeHtml(era.name)}</strong><span>Sub-era content stays inside its own chapter instead of appearing twice.</span></header>${groupHtml}${looseHtml}${emptyDirect}</section></section>`;
-    body.scrollTo({ top:0,behavior:archiveSettings?.motion === 'off' ? 'auto' : 'smooth' });
+    var parent = ancestors.at(-1);
+    var first = songs.flatMap(group => group.audio.filter(row => inEra.has(row))).sort((a,b) => (a.dataset.date || '').localeCompare(b.dataset.date || ''))[0];
+    body.innerHTML = `<article class="era-feature" data-era="${escapeAttr(id)}" style="--ink:${escapeAttr(eraPalette(era))}">
+      <nav class="era-breadcrumb" aria-label="era navigation"><button onclick="renderCreativeErasWorlds()">← all eras</button>${parent ? `<button data-era="${escapeAttr(parent.id)}" onclick="openCreativeEraWorld(this.dataset.era)">← ${escapeHtml(parent.name)}</button>` : ''}</nav>
+      <header class="era-spread"><div class="era-lede"><time>${escapeHtml(eraDateCaption(era))}</time><h1 tabindex="-1">${escapeHtml(era.name)}</h1>${era.description ? `<p>${escapeHtml(era.description)}</p>` : ''}${first ? `<button class="era-listen" data-track="${escapeAttr(worldRowKey(first))}" onclick="openWorldAsset(this.dataset.track)">▶ &nbsp; play the first recording</button>` : ''}</div>${eraPoster(era,rows)}</header>
+      ${era.notes && era.notes !== era.description ? `<section class="era-manuscript"><h2>from the notebook</h2><p>${escapeHtml(era.notes)}</p></section>` : ''}
+      ${tracks ? `<section class="era-side"><h2>songs from this period</h2><div class="era-tracks">${tracks}</div></section>` : ''}
+      ${photos.length ? `<section class="era-side"><h2>artwork &amp; footage</h2><div class="story-gallery">${photos.map(storyMediaHtml).join('')}</div></section>` : ''}
+      ${notes.length ? `<section class="era-side"><h2>notes</h2>${notes.map(row => `<article class="era-paper"><h3>${escapeHtml(row.dataset.title)}</h3><p>${escapeHtml(worldReadableNoteText(row))}</p>${!worldReadableNoteText(row) ? worldFileHtml(row,0,'read') : ''}</article>`).join('')}</section>` : ''}
+      ${children ? `<section class="era-side"><h2>within this period</h2><div class="era-portals">${children}</div></section>` : ''}
+      ${isAdmin && eraRows(id).some(row => row.dataset.type !== 'audio') ? `<details class="era-outside"><summary>edit era assignments</summary>${eraRows(id).filter(row => row.dataset.type !== 'audio').map(row => `<button class="story-link" data-asset="${escapeAttr(row.dataset.id)}" onclick="removeAssetFromArchiveEra('${escapeAttr(id)}',this.dataset.asset,this)">remove ${escapeHtml(row.dataset.title)}</button>`).join('')}</details>` : ''}
+      </article>`;
+    body.scrollTop = 0;
+    body.querySelector('h1').focus({preventScroll:true});
   }
 
   function creativeEraTimelineGroups() {
@@ -3141,29 +3191,12 @@
 
   function buildCreativeEraTimeline(track) {
     var groups = creativeEraTimelineGroups();
-    if(!groups.length) {
-      track.innerHTML = '<div class="immersive-empty">no files match this creative-era signal</div>';
-      return;
-    }
-    var sections = groups.map((group,index) => {
+    showHistorySections(track,groups.map(group => {
       var era = group.era;
-      var dates = group.rows.map(timelineDateForRow).filter(Boolean).sort();
-      var path = group.key === 'unassigned' ? era.name : archiveEraPathLabel(era);
-      var files = group.rows.map((row,rowIndex) => {
-        var otherEras = acceptedErasForRow(row).filter(item => item.id !== group.key).map(item => item.name);
-        return `<button class="immersive-file creative-era-file" type="button" data-row-key="${escapeAttr(timelineRowKey(row))}" style="--dot-color:${escapeAttr(era.accent_color || '#ffffff')};--file-index:${Math.min(rowIndex,12)}"><span class="immersive-file-number">${String(rowIndex + 1).padStart(2,'0')}</span><span class="immersive-file-icon"></span><span class="immersive-file-main"><strong>${escapeHtml(row.getAttribute('data-title') || 'untitled')}</strong><span class="immersive-file-sub">${escapeHtml(row.getAttribute('data-sub') || 'archive')} / ${escapeHtml(row.getAttribute('data-ver') || 'v1')}${otherEras.length ? ` / also ${escapeHtml(otherEras.join(' + '))}` : ''}</span></span><span class="immersive-file-actions"><span class="immersive-file-time">${escapeHtml(timelineDisplayTimeForRow(row) || row.getAttribute('data-type') || 'asset')}</span><span class="immersive-info" data-row-key="${escapeAttr(timelineRowKey(row))}">info</span></span></button>`;
-      }).join('');
-      return `<section class="immersive-day creative-era-timeline-section" data-immersive-day data-creative-era="${escapeAttr(group.key)}" data-era-depth="${group.depth || 0}" style="--day-index:${index};--era-depth:${group.depth || 0};--dot-color:${escapeAttr(era.accent_color || '#ffffff')}"><div class="immersive-day-label"><small>${group.depth ? `sub-era / level ${group.depth}` : 'main creative era'} ${String(index + 1).padStart(2,'0')}</small><strong>${escapeHtml(era.name)}</strong><em>${escapeHtml(path)}</em><span>${group.rows.length} indexed / ${escapeHtml(dates.length ? `${dates[0]} to ${dates[dates.length - 1]}` : 'undated')}<br>${escapeHtml(era.description || '')}</span></div><div class="immersive-files">${files}</div></section>`;
-    }).join('');
-    var rail = groups.map((group,index) => `<button type="button" data-era-depth="${group.depth || 0}" style="--era-depth:${group.depth || 0}" onclick="jumpToCreativeEra('${escapeAttr(group.key)}')"><span>${String(index + 1).padStart(2,'0')}</span><i>${escapeHtml(group.era.name)}</i></button>`).join('');
-    track.innerHTML = `<div class="immersive-timeline-list creative-era-timeline-list">${sections}</div><div class="creative-era-rail">${rail}</div>`;
-  }
-
-  function jumpToCreativeEra(id) {
-    var track = document.getElementById('timelineTrack');
-    var section = track?.querySelector(`[data-creative-era="${cssEscape(id)}"]`);
-    if(!track || !section) return;
-    track.scrollTo({ top:Math.max(0,section.offsetTop - track.clientHeight * .1),behavior:archiveSettings?.motion === 'off' ? 'auto' : 'smooth' });
+      var copy = group.key === 'unassigned' ? '' : [era.description,era.notes].filter((text,i,all) => text && all.indexOf(text) === i).join('\n\n');
+      var link = group.key === 'unassigned' ? '' : `<button class="story-link" data-era="${escapeAttr(era.id)}" onclick="openCreativeEraFromArchive(this.dataset.era)">explore era &rarr;</button>`;
+      return timelineSection(group.key,era.name,copy,group.rows.map(timelineFileButton).join(''),link);
+    }));
   }
 
   function boundedAnalysisNumber(value,min,max) {

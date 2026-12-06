@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>akrasia / ui playground</title>
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/intro-worlds.css">
+  <link rel="stylesheet" href="assets/css/refresh-2026.css">
+  <link rel="stylesheet" href="assets/css/playground.css">
+  <script src="assets/js/playground.js" defer></script>
+</head>
+<body class="playground">
+  <header class="lab-header">
+    <a href="index.html"><strong>akrasia</strong> <span>/ ui playground</span></a>
+    <a class="world-action" href="AKRASIA_GUIDELINES.html">guidelines</a>
+  </header>
+  <main class="lab-main">
+    <div class="lab-title"><div><p>akrasia / reference</p><h1>ui playground</h1></div><button class="settings-action" type="reset" form="lab">reset demos</button></div>
+    <section class="lab-section" id="local-experiments" aria-labelledby="experiments-heading" hidden>
+      <h2 id="experiments-heading">local experiment</h2>
+      <div class="lab-stack"><div class="lab-controls"><a class="world-action" href="playground/media-center.html">enter the archive concept &#8594;</a><a class="world-action" href="playground/era-flow.html">try the open era flow &#8594;</a></div></div>
+    </section>
+    <form id="lab">
+      <section class="lab-section" aria-labelledby="browse-heading">
+        <h2 id="browse-heading">01 / archive explorer</h2>
+        <div class="lab-stack">
+          <label class="lab-search">find a sample file <input type="search" id="lab-search" placeholder="search title or type"></label>
+          <ul class="lab-files">
+            <li><details><summary><strong>untitled sketch</strong><small>audio / v2</small></summary><p>Sample revision. No archive audio is loaded here.</p></details></li>
+            <li><details><summary><strong>cover study</strong><small>visual</small></summary><p>Sample artwork entry.</p></details></li>
+            <li><details><summary><strong>session notes</strong><small>text</small></summary><p>Sample note: Leave a little space before the first line.</p></details></li>
+          </ul>
+          <p id="lab-empty" role="status" hidden>no matching files</p>
+        </div>
+      </section>
+      <section class="lab-section" aria-labelledby="world-heading">
+        <h2 id="world-heading">02 / song world</h2>
+        <div class="lab-stack">
+          <div class="lab-controls" role="group" aria-label="world views">
+            <button class="world-action" type="button" data-view="overview" aria-pressed="true" aria-controls="lab-world">overview</button>
+            <button class="world-action" type="button" data-view="versions" aria-pressed="false" aria-controls="lab-world">versions</button>
+            <button class="world-action" type="button" data-view="artifacts" aria-pressed="false" aria-controls="lab-world">artifacts</button>
+          </div>
+          <p id="lab-world" aria-live="polite">untitled sketch / a demo Song World</p>
+        </div>
+      </section>
+      <section class="lab-section" aria-labelledby="player-heading">
+        <h2 id="player-heading">03 / lyric timing</h2>
+        <div class="lab-stack">
+          <div class="lab-lyric" id="lab-lyric">let the room go quiet</div>
+          <div class="lab-controls lab-transport">
+            <button class="world-action" id="lab-play" type="button" aria-label="Play lyric demo" title="Play lyric demo">&#9654;</button>
+            <input type="range" id="lab-seek" min="0" max="12" step="0.1" value="0" aria-label="Lyric demo position">
+            <output id="lab-time" for="lab-seek">0:00 / 0:12</output>
+          </div>
+          <div class="lab-controls">
+            <button class="world-action" type="button" data-time="0">0:00</button>
+            <button class="world-action" type="button" data-time="4">0:04</button>
+            <button class="world-action" type="button" data-time="8">0:08</button>
+          </div>
+          <label class="lab-toggle">lyric glow <input id="lab-glow" type="checkbox" checked></label>
+        </div>
+      </section>
+    </form>
+  </main>
+</body>
+</html>

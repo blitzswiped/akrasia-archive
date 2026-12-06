@@ -11,14 +11,16 @@ if (output !== expectedOutput) {
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
-fs.copyFileSync(path.join(root, 'index.html'), path.join(output, 'index.html'));
+const pages = ['index.html', 'AKRASIA_GUIDELINES.html', 'AKRASIA_PLAYGROUND.html'];
+for (const page of pages) fs.copyFileSync(path.join(root, page), path.join(output, page));
 fs.cpSync(path.join(root, 'assets'), path.join(output, 'assets'), { recursive: true });
 
 const html = fs.readFileSync(path.join(output, 'index.html'), 'utf8');
 const references = [...html.matchAll(/(?:src|href)=["'](assets\/(?:js|css)\/[^"']+)["']/g)]
   .map(match => match[1]);
 const referencePaths = references.map(reference => new URL(reference,'https://akrasia.local/').pathname.replace(/^\/+/,''));
-const missing = referencePaths.filter(relativePath => !fs.existsSync(path.join(output, relativePath)));
+const missing = [...referencePaths, 'assets/css/playground.css', 'assets/js/playground.js']
+  .filter(relativePath => !fs.existsSync(path.join(output, relativePath)));
 
 if (missing.length) {
   throw new Error(`Deployment is missing referenced assets: ${missing.join(', ')}`);
@@ -33,7 +35,7 @@ for (const directory of ['assets/css', 'assets/js']) {
 
 console.log(JSON.stringify({
   output,
-  files: files.length + 1,
+  files: files.length + pages.length,
   stylesheets: referencePaths.filter(reference => reference.endsWith('.css')).length,
   scripts: referencePaths.filter(reference => reference.endsWith('.js')).length,
   missing
