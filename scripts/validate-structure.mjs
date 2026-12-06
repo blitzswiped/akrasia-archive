@@ -42,6 +42,9 @@ const bootstrap = sources.get('bootstrap.js') || '';
 const worlds = sources.get('worlds.js') || '';
 const polish = fs.readFileSync(path.join(root,'assets','css','polish-responsive.css'),'utf8');
 const introStyles = fs.readFileSync(path.join(root,'assets','css','intro-worlds.css'),'utf8');
+const filmStyles = fs.readFileSync(path.join(root,'assets','css','film-intro.css'),'utf8');
+const cinematicStyles = fs.readFileSync(path.join(root,'assets','css','cinematic-interface.css'),'utf8');
+const cinematic = sources.get('cinematic-interface.js') || '';
 const saveStart = live.indexOf('async function saveLiveState');
 const saveEnd = live.indexOf('function receiveLiveState',saveStart);
 const saveBody = live.slice(saveStart,saveEnd);
@@ -66,11 +69,27 @@ check(/function syncMiniPlayerMediaMode\(type\)/.test(player),'mini player media
 check(/function refreshMiniPlayerArtwork\(row, type, failedSource, token\)/.test(player),'expired mini player artwork cannot refresh');
 check(/if\(activeMediaType !== 'audio'\) return;\s*var peaks/.test(player),'visual previews can still render a fake audio waveform');
 check(/player-bar\.media-preview \.pb-center,[\s\S]*?display:none!important/.test(polish),'visual preview transport is not force-hidden');
-check(html.includes('class="archive-intro motion-intro"'),'motion-graphic introduction markup is missing');
-check((html.match(/data-motion-copy=/g) || []).length === 4,'motion introduction statements are incomplete');
-check(!html.includes('signal-intro') && !introStyles.includes('.signal-intro'),'obsolete slideshow-style introduction remains');
-check(/var archiveMotionActs = \[/.test(bootstrap) && /function scheduleArchiveMotion\(\)/.test(bootstrap),'motion introduction timing model is missing');
-check(/akrasia_motion_intro_seen_v1/.test(html) && /akrasia_motion_intro_seen_v1/.test(bootstrap) && /akrasia_motion_intro_seen_v1/.test(worlds),'first-visit and replay introduction keys do not match');
+check(/class="[^"]*\barchive-intro\b[^"]*\bfilm-intro\b[^"]*"\s+id="archiveIntro"/.test(html),'cinematic introduction markup is missing');
+check((html.match(/id="archiveIntroVideo"/g) || []).length === 1,'cinematic player must exist exactly once');
+check(html.includes('akrasia-intro-desktop.mp4') && html.includes('akrasia-intro-mobile.mp4'),'responsive film sources are incomplete');
+check(fs.existsSync(path.join(root,'assets','video','akrasia-intro-desktop.mp4')) && fs.existsSync(path.join(root,'assets','video','akrasia-intro-mobile.mp4')),'rendered film assets are missing');
+check(!html.includes('data-motion-copy=') && !introStyles.includes('.motion-intro') && !/archiveMotionActs|scheduleArchiveMotion/.test(bootstrap),'obsolete generated motion-intro system remains');
+check(/function playArchiveFilm\(\)/.test(bootstrap) && !/function toggleArchiveFilmMute\(\)/.test(bootstrap) && html.includes('class="film-skip" onclick="finishArchiveIntro(true)"'),'the opening must support direct access to the music');
+check(!/archiveFilmProgress|archiveFilmTime|film-intro-progress/.test(html + bootstrap + filmStyles),'cinematic progress UI must remain removed');
+check(html.includes('is-autostarting') && /intro\.classList\.add\('is-autostarting'\);[\s\S]*?playArchiveFilm\(\);/.test(bootstrap),'first-visit cinematic autostart is disconnected');
+check(filmStyles.includes('.film-intro.is-playing video'),'film playback styling is missing');
+  check(html.includes('id="archiveIntroFinale"') && /function showArchiveIntroFinale\(\)/.test(bootstrap),'film ending does not wait for an explicit archive entry');
+  check(html.includes('id="archiveIntroFinalIdentity"') && html.includes('id="archiveIntroFinalWord"'),'lowercase finale identity is missing');
+  check(/function scrambleArchiveFinaleWord\(\)/.test(bootstrap) && /function enterArchiveFromFinale\(\)/.test(bootstrap),'finale decode or header handoff is missing');
+check(/akrasia_cinematic_intro_seen_v3/.test(html) && /akrasia_cinematic_intro_seen_v3/.test(bootstrap) && /akrasia_cinematic_intro_seen_v3/.test(worlds),'first-visit and replay opening keys do not match');
+check((html.match(/id="archiveEnvironment"/g) || []).length === 1,'cinematic archive environment must exist exactly once');
+check(html.includes('class="identity-root"') && html.includes('class="identity-slash"') && html.includes('id="appSectionLabel"'),'three-part archive identity is incomplete');
+check(/function cinematicTravel\(/.test(cinematic) && /window\.transitionCinematicSection = cinematicTravel/.test(cinematic),'cinematic section travel controller is missing');
+check(/function cinematicBuildDataField\(/.test(cinematic) && /profile === 'full' \? 6/.test(cinematic),'ambient archive data is not bounded by performance profile');
+check(!html.includes('id="archiveTransit"') && !cinematicStyles.includes('.archive-transit'),'obsolete centered section interstitial remains');
+check(/if\(typeof initCinematicInterface === 'function'\) initCinematicInterface\(\)/.test(bootstrap),'cinematic interface is not initialized after settings');
+check(cinematicStyles.includes('@media(prefers-reduced-motion:reduce)') && cinematicStyles.includes('html[data-motion="off"]'),'cinematic motion fallbacks are incomplete');
+check(cinematicStyles.includes('body.mobile-exit-visible .viewport-overlay.active .viewport-close'),'mobile overlays still expose duplicate close controls');
 
 console.log(JSON.stringify({
   indexBytes:Buffer.byteLength(html),
