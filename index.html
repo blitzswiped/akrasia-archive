@@ -852,6 +852,13 @@
 <dialog id="adminSignIn" aria-labelledby="adminSignInTitle">
   <form method="dialog" class="admin-sign-in-close"><button aria-label="close">×</button></form>
   <h2 id="adminSignInTitle">archive admin</h2>
+  <form id="adminSetPasswordForm" hidden onsubmit="setAdminPassword(event)">
+    <label for="adminNewPassword">new password</label>
+    <input id="adminNewPassword" type="password" autocomplete="new-password" minlength="12" required>
+    <label for="adminConfirmPassword">confirm password</label>
+    <input id="adminConfirmPassword" type="password" autocomplete="new-password" minlength="12" required>
+    <button type="submit">save password</button>
+  </form>
   <form onsubmit="submitAdminSignIn(event,'password')">
     <label for="adminSignInPassword">password</label>
     <input id="adminSignInPassword" type="password" autocomplete="current-password" required>
@@ -866,7 +873,7 @@
   <p id="adminSignInStatus" role="status"></p>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/core.js?v=admin-sign-in-2"></script>
+<script src="assets/js/core.js?v=admin-sign-in-3"></script>
 <script src="assets/js/live.js?v=listener-1"></script>
 <script src="assets/js/stats.js?v=20260722-3"></script>
 <script src="assets/js/timeline.js?v=listener-1"></script>
