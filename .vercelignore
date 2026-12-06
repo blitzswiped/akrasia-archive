@@ -3,8 +3,10 @@
 .git/
 .vercel/
 .env*
+.uvr-export-env/
 bandlab downloading/
 tools/
+playground/
 Bloxd-Menu.user.js
 supabase-setup.sql
 supabase-era-hierarchy.sql
