@@ -318,6 +318,7 @@ const SUPABASE_URL = 'https://kivamvxkjuisgpwpnnim.supabase.co';
 
   function leaveLiveViewForArchivePlayback() {
     liveJoined = false;
+    stopLivePlayback();
     setLiveFollower(false);
     activeLiveDirectState = null;
     var live = document.getElementById('liveRoom');

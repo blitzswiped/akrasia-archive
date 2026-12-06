@@ -805,10 +805,16 @@
         trackAudio.addEventListener('pause', () => { if(currentAudio === trackAudio) { stopArchiveEndFade(true); syncCurrentAudioState(); } });
         if(trackAudio.readyState >= 1 && !historyResumeApplied) { resumeListeningPosition(row,trackAudio); historyResumeApplied = true; }
         if(!direct && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-        trackAudio.play().then(() => { if(currentAudio === trackAudio) { syncCurrentAudioState(); trackPlayCount(row); maybeBroadcastLiveRow(row); } }).catch(e => {
+        trackAudio.play().then(() => {
+          if(currentAudio !== trackAudio) { trackAudio.pause(); return; }
+          syncCurrentAudioState();
+          try { trackPlayCount(row); maybeBroadcastLiveRow(row); } catch(error) { console.error('Playback bookkeeping failed:', error); }
+        }, e => {
           if(currentAudio !== trackAudio) return;
           if(!direct && e.name !== 'NotAllowedError' && e.name !== 'AbortError') {
+            trackAudio.pause();
             trackAudio.removeAttribute('src');
+            trackAudio.load();
             startRecording(true);
             return;
           }
