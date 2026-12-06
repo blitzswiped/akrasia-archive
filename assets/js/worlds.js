@@ -58,8 +58,10 @@
 
   function worldGroups() {
     var groups = new Map();
-    baseRows().forEach(row => {
-      var key = projectKeyForRow(row);
+    var rows = baseRows();
+    var recordings = new Map(rows.filter(row => row.dataset.type === 'audio' && row.dataset.id).map(row => [row.dataset.id,row]));
+    rows.forEach(row => {
+      var key = projectKeyForRow(recordings.get(row.dataset.recordingId) || row);
       if(!groups.has(key)) groups.set(key, { key, title:worldTitleForRow(row), rows:[], moodColor:'#ffffff' });
       var group = groups.get(key);
       group.rows.push(row);
@@ -75,7 +77,7 @@
       group.notes = group.rows.filter(row => row.getAttribute('data-type') === 'text' || row.getAttribute('data-asset-role') === 'note');
       group.latestDate = group.rows.reduce((max,row) => row.getAttribute('data-asset-date') > max ? row.getAttribute('data-asset-date') : max,'');
       group.credits = group.rows.flatMap(rowCredits).filter((item,index,list) => list.findIndex(other => other.role.toLowerCase() === item.role.toLowerCase() && other.name.toLowerCase() === item.name.toLowerCase()) === index);
-      var explicitName = cleanSingleLine(group.rows.find(row => row.getAttribute('data-project-key'))?.getAttribute('data-project-key'),100);
+      var explicitName = cleanSingleLine((group.audio.find(row => row.dataset.projectKey) || group.rows.find(row => !row.dataset.recordingId && row.dataset.projectKey))?.dataset.projectKey,100);
       group.title = cleanSingleLine(group.worldTitle,120) || (explicitName ? explicitName.replace(/[-_]+/g,' ') : worldTitleForRow(group.audio[0] || group.rows[0]));
       var explicitAccentRow = group.rows.find(row => explicitSongAccent(row.getAttribute('data-mood-color')));
       group.moodColor = explicitAccentRow
@@ -102,34 +104,55 @@
     return `${Math.round(rgb.r)},${Math.round(rgb.g)},${Math.round(rgb.b)}`;
   }
 
-  function openWorldsHub(view) {
-    closeSettings(false);
+  var songWorldOrigin = null;
+
+  function openWorldsHub(view, eraId) {
+    songWorldOrigin = null;
+    var timeline = document.getElementById('timelinePanel');
+    if(timeline?.classList.contains('active')) closeAnimatedSurface(timeline);
+    var player = document.getElementById('fsPlayer');
+    if(player?.classList.contains('active')) toggleFullscreen();
+    if(document.getElementById('liveRoom')?.classList.contains('active')) closeLiveRoom();
+    if(document.getElementById('settingsViewport')?.classList.contains('active')) closeSettings(false);
     var viewport = document.getElementById('worldsViewport');
     openAnimatedSurface(viewport);
     viewport.setAttribute('aria-hidden', 'false');
     var requestedView = view || worldsCurrentView || 'worlds';
-    if(requestedView === 'worlds') worldsRenderLimit = 24;
+    if(requestedView === 'worlds') worldsRenderLimit = 48;
     var body = document.getElementById('worldsBody');
-    if(body) body.innerHTML = '<div class="world-empty">resolving archive worlds...</div>';
-    setAppSection('worlds');
-    syncMobileExitControl();
     window.clearTimeout(worldsRenderTimer);
-    worldsRenderTimer = window.setTimeout(function(){
-      if(viewport && viewport.classList.contains('active')) renderWorldsView(requestedView);
-    },80);
+    if(requestedView === 'eras' && eraId) openCreativeEraWorld(eraId);
+    else {
+      setAppSection(requestedView === 'eras' ? 'eras' : 'worlds');
+      renderWorldsView(requestedView);
+    }
+    if(body) body.scrollTop = 0;
+    syncMobileExitControl();
   }
 
   function closeWorldsHub(restore) {
     destroyWorldAudioTools();
     window.clearTimeout(worldsRenderTimer);
     var viewport = document.getElementById('worldsViewport');
+    var body = document.getElementById('worldsBody');
+    if(restore !== false && songWorldOrigin && body.querySelector('.song-world')) {
+      var origin = songWorldOrigin;
+      songWorldOrigin = null;
+      body.replaceChildren(origin.content);
+      worldsCurrentView = origin.view;
+      setWorldNav(origin.view);
+      setAppSection(origin.view === 'eras' ? 'eras' : 'worlds');
+      viewport.scrollTop = origin.top;
+      body.scrollTop = origin.bodyTop;
+      origin.focus?.focus({preventScroll:true});
+      return;
+    }
+    songWorldOrigin = null;
     if(viewport) viewport.setAttribute('aria-hidden', 'true');
     var search = document.getElementById('worldsSearch');
     if(search) search.value = '';
-    closeAnimatedSurface(viewport, function(){
-      if(restore !== false) restoreUnderlyingSection();
-      syncMobileExitControl();
-    });
+    closeAnimatedSurface(viewport, syncMobileExitControl);
+    if(restore !== false) restoreUnderlyingSection();
   }
 
   function setWorldNav(view) {
@@ -137,40 +160,39 @@
   }
 
   function renderWorldsView(view) {
+    songWorldOrigin = null;
     worldsCurrentView = view || 'worlds';
     destroyWorldAudioTools();
     setWorldNav(worldsCurrentView);
-    if(worldsCurrentView === 'constellation') return renderVersionConstellation(activeWorldKey);
     if(worldsCurrentView === 'eras' && typeof renderCreativeErasWorlds === 'function') return renderCreativeErasWorlds();
-    if(worldsCurrentView === 'radio') return renderArchiveRadio();
     if(worldsCurrentView === 'premieres') return renderPremieres();
     if(worldsCurrentView === 'history') return renderListeningHistory();
     if(worldsCurrentView === 'stats') return renderWorldStats();
     if(worldsCurrentView === 'changelog') return renderArchiveChangelog();
+    setAppSection('worlds');
     renderWorldsLanding();
   }
 
   function renderWorldsLanding() {
-    var groups = worldGroups();
-    var rows = baseRows();
+    var groups = worldGroups().filter(group => group.audio.length);
     var body = document.getElementById('worldsBody');
     if(!groups.length) {
-      body.innerHTML = '<div class="world-empty">No song worlds yet.<br>Index a file and its world will form automatically.</div>';
+      body.innerHTML = '<div class="world-empty">Songs are loading or have not been added yet.</div>';
       return;
     }
     var versionCount = groups.reduce((sum,group) => sum + group.audio.length, 0);
-    var artifactCount = rows.filter(row => row.getAttribute('data-type') !== 'audio').length;
+
     var visibleGroups = groups.slice(0, worldsRenderLimit);
     var remaining = Math.max(0, groups.length - visibleGroups.length);
-    body.innerHTML = `<section class="worlds-intro"><div class="worlds-intro-copy"><div class="worlds-kicker">archive worlds / songs connected to everything they became</div><h1 class="worlds-title">one song. every state it left behind.</h1><p class="worlds-copy">Versions, covers, notes, credits and visual studies are grouped without changing the original archive. Enter a world to compare recordings, trace connections, or send the whole project into live.</p></div><div class="world-summary"><div>worlds<strong>${groups.length}</strong></div><div>files<strong>${rows.length}</strong></div><div>versions<strong>${versionCount}</strong></div><div>artifacts<strong>${artifactCount}</strong></div></div></section><section class="world-grid">${visibleGroups.map((group,index) => {
+    body.innerHTML = `<section class="worlds-intro"><div class="worlds-intro-copy"><div class="worlds-kicker">akrasia / archive</div><h1 class="worlds-title">songs</h1><p class="worlds-copy">Pick a song to hear its recordings and explore how it changed.</p></div><div class="world-summary"><div>songs<strong>${groups.length}</strong></div><div>recordings<strong>${versionCount}</strong></div></div></section><section class="world-grid">${visibleGroups.map((group,index) => {
       var rgb = worldColorChannels(group.moodColor);
       var art = group.cover ? `<img class="world-card-art" src="${escapeAttr(group.cover)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '<div class="world-card-art"></div>';
-      return `<button class="world-card" type="button" style="--world-delay:${Math.min(index,10) * 45}ms;--card-r:${rgb.split(',')[0]};--card-g:${rgb.split(',')[1]};--card-b:${rgb.split(',')[2]}" onclick="openSongWorld(decodeURIComponent('${encodeURIComponent(group.key)}'),'overview')"><span class="world-card-index">${String(index + 1).padStart(2,'0')}</span>${art}<span class="world-card-shade"></span><span class="world-card-copy"><small>song world / ${escapeHtml(group.latestDate || 'undated')}</small><strong>${escapeHtml(group.title)}</strong><span class="world-card-meta"><span>${group.audio.length} versions</span><span>${group.rows.length} files</span><span>${group.visuals.length} visuals</span></span></span><span class="world-card-open">enter world</span></button>`;
-    }).join('')}</section>${remaining ? `<button class="worlds-more" type="button" onclick="showMoreWorlds()">reveal ${Math.min(24,remaining)} more worlds / ${remaining} waiting</button>` : ''}`;
+      return `<button class="world-card" type="button" style="--world-delay:${Math.min(index,10) * 45}ms;--card-r:${rgb.split(',')[0]};--card-g:${rgb.split(',')[1]};--card-b:${rgb.split(',')[2]}" onclick="openSongWorld(decodeURIComponent('${encodeURIComponent(group.key)}'),'overview')"><span class="world-card-index">${String(index + 1).padStart(2,'0')}</span>${art}<span class="world-card-shade"></span><span class="world-card-copy"><small>${escapeHtml(group.latestDate || 'undated')}</small><strong>${escapeHtml(group.title)}</strong><span class="world-card-meta"><span>${group.audio.length} versions</span><span>${group.rows.length} files</span><span>${group.visuals.length} visuals</span></span></span><span class="world-card-open">open song &rarr;</span></button>`;
+    }).join('')}</section>${remaining ? `<button class="worlds-more" type="button" onclick="showMoreWorlds()">show ${Math.min(24,remaining)} more songs</button>` : ''}`;
   }
 
   function showMoreWorlds() {
-    var viewport = document.getElementById('worldsViewport');
+    var viewport = document.getElementById('worldsBody');
     var previousScroll = viewport ? viewport.scrollTop : 0;
     worldsRenderLimit += 24;
     renderWorldsLanding();
@@ -186,7 +208,7 @@
 
   function renderWorldSearch(query) {
     var clean = cleanSingleLine(query, 120).toLowerCase();
-    if(!clean) return renderWorldsView(worldsCurrentView);
+    if(!clean) return renderWorldsView('worlds');
     destroyWorldAudioTools();
     setWorldNav('');
     var terms = clean.split(/\s+/).filter(Boolean);
@@ -223,13 +245,9 @@
   }
 
   function worldNoteEntries(group) {
-    var seen = new Set();
     return (group?.rows || []).map(row => {
       var text = worldReadableNoteText(row);
       if(!text) return null;
-      var fingerprint = text.toLowerCase().replace(/\s+/g,' ').slice(0,1200);
-      if(seen.has(fingerprint)) return null;
-      seen.add(fingerprint);
       var folderNote = typeof isFolderNoteRow === 'function' && isFolderNoteRow(row);
       var type = row.getAttribute('data-type') || 'file';
       var version = row.getAttribute('data-ver') || '';
@@ -239,7 +257,7 @@
         text,
         folderNote,
         title:folderNote ? `${folderDisplayName(row.getAttribute('data-sub') || group.title)} journal` : (type === 'text' ? row.getAttribute('data-title') || 'archive note' : `${version || row.getAttribute('data-title') || 'song'} notes`),
-        source:folderNote ? 'song folder note' : (type === 'text' ? 'text artifact' : `${version || type} metadata note`),
+        source:type === 'audio' ? `recording · ${version || 'version'}` : (row.dataset.recordingId ? `recording · ${group.audio.find(audio => audio.dataset.id === row.dataset.recordingId)?.dataset.ver || 'version'}` : 'song note'),
         date:row.getAttribute('data-asset-date') || '',
         type
       };
@@ -247,8 +265,7 @@
   }
 
   function worldArtifactRows(group) {
-    var notes = new Set(worldNoteEntries(group).map(entry => entry.row));
-    return group.rows.filter(row => !notes.has(row) && (row.getAttribute('data-type') !== 'audio' || ['visual','artifact'].includes(row.getAttribute('data-asset-role'))));
+    return group.rows.filter(row => row.getAttribute('data-type') !== 'audio' || ['visual','artifact'].includes(row.getAttribute('data-asset-role')));
   }
 
   function openWorldNoteSource(key) {
@@ -301,26 +318,18 @@
     return `<div class="world-notes-grid">${notes.map((entry,index) => worldNoteCardHtml(entry,index,false)).join('')}</div>${isAdmin ? `<button class="world-action world-note-add" type="button" onclick="editWorldFolderNote(decodeURIComponent('${encodeURIComponent(group.key)}'))">write or edit the song folder note</button>` : ''}`;
   }
 
-  function worldOverviewHtml(group, lead) {
-    var recent = group.rows.slice().sort((a,b) => (b.getAttribute('data-date') || '').localeCompare(a.getAttribute('data-date') || '')).slice(0,4);
-    var latestVersion = group.audio[group.audio.length - 1]?.getAttribute('data-ver') || 'none';
-    var latestDate = group.latestDate ? displayDateFromISO(group.latestDate) : 'undated';
-    var eras = typeof acceptedErasForRow === 'function' ? acceptedErasForRow(lead) : [];
-    var analysis = typeof worldEnrichmentSummaryHtml === 'function' ? worldEnrichmentSummaryHtml(group) : '';
-    var notes = worldNoteEntries(group);
-    return `<div class="world-overview-grid">
-      <section class="world-overview-stats" aria-label="world overview">
-        <div><small>featured version</small><strong>${escapeHtml(latestVersion)}</strong></div>
-        <div><small>creative era</small><strong>${escapeHtml(eras.map(era => era.name).join(' + ') || 'open')}</strong></div>
-        <div><small>recorded states</small><strong>${group.audio.length}</strong></div>
-        <div><small>artifacts</small><strong>${worldArtifactRows(group).length}</strong></div>
-        <div><small>latest change</small><strong>${escapeHtml(latestDate)}</strong></div>
-      </section>
-      <section class="world-section world-overview-story"><div class="world-section-head"><h3>the story</h3><span>identity + context</span></div><p>${escapeHtml(group.summary || `${group.rows.length} archive files connected across recordings, visual memory, notes, and artifacts.`)}</p></section>
-      ${notes.length || isAdmin ? worldNotesHtml(group,true) : ''}
-      ${analysis ? `<details class="world-analysis-details"><summary>accepted metadata</summary>${analysis}</details>` : ''}
-      <section class="world-section"><div class="world-section-head"><h3>latest signals</h3><span>${recent.length} recent files</span></div><div class="world-file-list">${recent.map((row,index) => worldFileHtml(row,index,row === lead && row.getAttribute('data-type') === 'audio' ? 'play latest' : '')).join('')}</div></section>
-    </div>`;
+  function storyMediaHtml(row) {
+    var src = row.dataset.type === 'image' ? rowMediaUrl(row) : row.dataset.cover;
+    return `<button class="story-media" data-asset="${escapeAttr(worldRowKey(row))}" onclick="openWorldAsset(this.dataset.asset)">${src ? `<img loading="lazy" src="${escapeAttr(src)}" alt="">` : '<span aria-hidden="true">▷</span>'}<strong>${escapeHtml(row.dataset.title || row.dataset.type)}</strong></button>`;
+  }
+
+  function worldOverviewHtml(group,lead) {
+    var entries = worldNoteEntries(group);
+    var notes = entries.filter(entry => entry.type !== 'audio' && !entry.row.dataset.recordingId);
+    var visuals = group.visuals.filter(row => !row.dataset.recordingId);
+    var featured = notes.length ? notes : entries.filter(entry => entry.type === 'audio').slice(0,1);
+    var story = featured.map(entry => `<article class="era-paper"><small>${escapeHtml(entry.source)}</small><p>${escapeHtml(entry.text)}</p></article>`).join('');
+    return `<section class="song-story"><div class="song-at-a-glance"><span><strong>${group.audio.length}</strong> recordings</span><span><strong>${entries.length}</strong> notes</span><span><strong>${group.visuals.length}</strong> media</span></div>${group.summary ? `<p class="song-introduction">${escapeHtml(group.summary)}</p>` : ''}${story}${visuals.length ? `<section class="song-media-preview"><h3>images &amp; footage</h3><div class="story-gallery">${visuals.map(storyMediaHtml).join('')}</div></section>` : ''}<section class="record-history"><h3>how the song changed</h3><ol>${group.audio.slice().reverse().map(row => worldRecordingHistoryItem(row,group)).join('')}</ol></section>${entries.length ? `<button class="story-link" type="button" onclick="switchSongWorldTab('notes')">read all notes &rarr;</button>` : ''}</section>`;
   }
 
   function worldLyricsRows(group) {
@@ -344,13 +353,25 @@
     window.setTimeout(() => openLyricsFullscreen(),80);
   }
 
+  function worldRecordingHistoryItem(row,group) {
+    var attachments = group.rows.filter(item => item.dataset.recordingId && item.dataset.recordingId === row.dataset.id);
+    var media = attachments.filter(item => ['image','video'].includes(item.dataset.type));
+    var written = attachments.filter(item => item.dataset.type === 'text');
+    var note = (row.getAttribute('data-notes') || '').trim();
+    var links = ['youtube','soundcloud','spotify','apple'].map(name => {
+      var href = row.getAttribute('data-' + name);
+      if(!href || !/^https:\/\//i.test(href)) return '';
+      return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${name}</a>`;
+    }).filter(Boolean);
+    return `<li><time>${escapeHtml(row.getAttribute('data-asset-date') || 'undated')}</time><strong>${escapeHtml(row.getAttribute('data-ver'))}</strong><button class="world-action" onclick="openWorldAsset(decodeURIComponent('${encodeURIComponent(worldRowKey(row))}'))">play</button>${note || written.length || links.length || media.length ? `<div class="recording-story">${note ? `<p>${escapeHtml(note)}</p>` : ''}${written.map(item => `<p>${escapeHtml(worldReadableNoteText(item))}</p>`).join('')}${media.length ? `<div class="story-gallery">${media.map(storyMediaHtml).join('')}</div>` : ''}${links.join(' &middot; ')}</div>` : ''}</li>`;
+  }
+
   function worldTabContent(group, tab, lead) {
-    var versions = group.audio.length ? group.audio.map((row,index) => worldFileHtml(row,index,'play version')).join('') : '<div class="world-empty compact">No audio versions in this world yet.</div>';
     var artifacts = worldArtifactRows(group);
     var credits = group.credits.length ? group.credits.map(item => `<div class="credit-item"><small>${escapeHtml(item.role)}</small><strong>${escapeHtml(item.name)}</strong></div>`).join('') : '<div class="world-empty compact">No credits added yet.</div>';
     var adminPass = isAdmin && lead && lead.getAttribute('data-storage-path') ? `<section class="world-section"><div class="world-section-head"><h3>temporary access link</h3><span>admin / signed media url</span></div><div class="access-pass"><select id="passAsset">${group.rows.filter(row => row.getAttribute('data-storage-path')).map(row => `<option value="${escapeAttr(worldRowKey(row))}">${escapeHtml(row.getAttribute('data-title'))}</option>`).join('')}</select><select id="passDuration"><option value="3600">1 hour</option><option value="21600">6 hours</option><option value="86400">24 hours</option><option value="604800">7 days</option></select><button class="world-action" type="button" onclick="createTemporaryAccessLink()">create link</button></div><div class="access-result" id="accessPassResult">The generated link expires automatically.</div></section>` : '';
-    if(tab === 'versions') return `<section class="world-section"><div class="world-section-head"><h3>versions</h3><span>${group.audio.length} recorded states</span></div><div class="world-file-list">${versions}</div></section>${group.audio.length > 1 ? comparisonHtml(group) : ''}`;
-    if(tab === 'artifacts') return `<section class="world-section"><div class="world-section-head"><h3>artifacts</h3><span>${artifacts.length} visuals + attached files</span></div><div class="world-file-list">${artifacts.length ? artifacts.map((row,index) => worldFileHtml(row,index)).join('') : '<div class="world-empty compact">This world has no attached artifacts yet.</div>'}</div></section>`;
+    if(tab === 'versions') return `<section class="record-history"><h3>recording history</h3><ol>${group.audio.map(row => worldRecordingHistoryItem(row,group)).join('') || '<li>no recordings yet</li>'}</ol></section>${group.audio.length > 1 ? `<details class="record-metadata"><summary>compare two versions</summary>${comparisonHtml(group)}</details>` : ''}`;
+    if(tab === 'artifacts') return `<div class="story-gallery">${group.visuals.map(storyMediaHtml).join('') || '<p>No media yet.</p>'}</div>`;
     if(tab === 'notes') {
       var noteCount = worldNoteEntries(group).length;
       return `<section class="world-section world-notes-room"><div class="world-section-head"><h3>archive journal</h3><span>${noteCount} readable note${noteCount === 1 ? '' : 's'}</span></div>${worldNotesHtml(group,false)}</section>`;
@@ -361,11 +382,18 @@
   }
 
   function switchSongWorldTab(tab) {
-    if(!['overview','versions','artifacts','notes','lyrics','credits'].includes(tab)) return;
-    activeWorldTab = tab;
-    openSongWorld(activeWorldKey, tab);
-    var body = document.getElementById('worldsBody');
-    if(body) body.scrollTo({ top:0, behavior:archiveSettings?.motion === 'off' ? 'auto' : 'smooth' });
+    if(!['overview','versions','artifacts','notes','lyrics','credits'].includes(tab) || tab === activeWorldTab) return;
+    var room = document.querySelector('.record-room'), group = getWorld(activeWorldKey);
+    if(!room || !group) return;
+    destroyWorldAudioTools();
+    room.dataset.worldTab = activeWorldTab = tab;
+    room.querySelectorAll('[role=tab]').forEach(button => {
+      var active = button.dataset.tab === tab;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-selected',String(active));
+    });
+    room.querySelector('.record-panel').innerHTML = worldTabContent(group,tab,group.audio.at(-1) || group.rows[0]);
+    if(tab === 'versions' && group.audio.length > 1) setupComparison(group);
   }
 
   function toggleWorldTitleEditor(force) {
@@ -497,10 +525,18 @@
   function openSongWorld(key, tab) {
     var group = getWorld(key);
     if(!group) return;
-    closeSettings(false);
+    if(!group.audio.length) return openWorldAsset(worldRowKey(group.rows[0]));
+    if(document.getElementById('settingsViewport')?.classList.contains('active')) closeSettings(false);
     window.clearTimeout(worldsRenderTimer);
     var viewport = document.getElementById('worldsViewport');
-    if(viewport && !viewport.classList.contains('active')) openAnimatedSurface(viewport);
+    var listBody = document.getElementById('worldsBody');
+    if(viewport?.classList.contains('active') && listBody && !listBody.querySelector('.song-world') && listBody.querySelector('.world-grid,.era-library,.era-feature,.world-file-list')) {
+      var content = document.createDocumentFragment();
+      songWorldOrigin = {content,view:worldsCurrentView,top:viewport.scrollTop,bodyTop:listBody.scrollTop,
+        focus:listBody.contains(document.activeElement) ? document.activeElement : null};
+      while(listBody.firstChild) content.append(listBody.firstChild);
+    }
+    openAnimatedSurface(viewport);
     viewport?.setAttribute('aria-hidden','false');
     var sameWorld = activeWorldKey === key;
     activeWorldKey = key;
@@ -510,19 +546,19 @@
     destroyWorldAudioTools();
     var body = document.getElementById('worldsBody');
     var lead = group.audio[group.audio.length - 1] || group.rows[0];
-    var fallback = `<div class="song-world-art-fallback"><span>${escapeHtml(group.title.slice(0,2).toLowerCase())}</span><small>cover not attached</small></div>`;
+    var fallback = `<div class="song-world-art-fallback"><span>${escapeHtml(group.title.slice(0,2).toLowerCase())}</span><small>akrasia / archive</small></div>`;
     var art = group.cover ? `${fallback}<img src="${escapeAttr(group.cover)}" alt="${escapeAttr(group.title)} cover" onerror="this.style.display='none'">` : fallback;
     var coverPicker = isAdmin ? `<label class="world-cover-picker">change cover<input type="file" accept="image/*" onchange="updateWorldCover(this,decodeURIComponent('${encodeURIComponent(group.key)}'))"></label>` : '';
     var accentPicker = isAdmin ? `<label class="world-accent-picker"><span>song accent</span><input type="color" value="${escapeAttr(group.moodColor)}" aria-label="song accent" title="Set one accent for every version in this Song World" onchange="updateWorldAccent(this,decodeURIComponent('${encodeURIComponent(group.key)}'))"></label>` : '';
     var tabs = [
-      ['overview','overview',group.rows.length],
+      ['overview','story',1],
       ['versions','versions',group.audio.length],
-      ['artifacts','artifacts',worldArtifactRows(group).length],
+      ['artifacts','media',group.visuals.length],
       ['notes','notes',worldNoteEntries(group).length],
       ['lyrics','lyrics',worldLyricsRows(group).length],
       ['credits','credits',group.credits.length]
-    ].map(item => `<button class="${item[0] === activeWorldTab ? 'active' : ''}" type="button" role="tab" aria-selected="${item[0] === activeWorldTab ? 'true' : 'false'}" onclick="switchSongWorldTab('${item[0]}')"><span>${item[1]}</span><small>${item[2]}</small></button>`).join('');
-    body.innerHTML = `<article class="song-world" data-world-tab="${escapeAttr(activeWorldTab)}" style="--world-color:${escapeAttr(group.moodColor)}"><aside class="song-world-art-column"><div class="song-world-art">${art}${coverPicker}</div><div class="song-world-id"><div class="worlds-kicker">song world / ${group.rows.length} connected files</div><div class="world-title-heading"><h2>${escapeHtml(group.title)}</h2>${isAdmin ? '<button type="button" onclick="toggleWorldTitleEditor()">rename</button>' : ''}</div><div class="world-title-editor" id="worldTitleEditor" hidden><input id="worldTitleInput" type="text" maxlength="120" value="${escapeAttr(group.title)}" aria-label="world title"><button class="world-action" id="worldTitleSave" type="button" onclick="saveWorldTitle(decodeURIComponent('${encodeURIComponent(group.key)}'))">save title</button></div><p>${escapeHtml(group.summary || `${group.rows.length} archive files connected across versions, visuals, notes, and artifacts.`)}</p></div><div class="song-world-controls"><button class="world-action primary" type="button" onclick="openWorldAsset(decodeURIComponent('${encodeURIComponent(worldRowKey(lead))}'))">play featured</button><button class="world-action" type="button" onclick="switchSongWorldTab('versions')">versions</button>${accentPicker}<details class="world-more-actions"><summary class="world-action">...</summary><div><button class="world-action" type="button" onclick="renderVersionConstellation(decodeURIComponent('${encodeURIComponent(group.key)}'))">constellation</button><button class="world-action" type="button" onclick="renderArchiveObject(decodeURIComponent('${encodeURIComponent(group.key)}'))">object view</button><button class="world-action" type="button" onclick="openArchiveConnections(rowByWorldKey(decodeURIComponent('${encodeURIComponent(worldRowKey(lead))}')))">connections</button>${isAdmin ? `<button class="world-action" type="button" onclick="queueWorldForLive(decodeURIComponent('${encodeURIComponent(group.key)}'))">queue live</button>` : ''}</div></details></div></aside><div class="song-world-content"><nav class="song-world-tabs" role="tablist" aria-label="song world sections">${tabs}</nav><div class="song-world-tab-panel" role="tabpanel">${worldTabContent(group,activeWorldTab,lead)}</div></div></article>`;
+    ].filter(item => item[2] || isAdmin || ['overview','versions','notes'].includes(item[0]) || item[0] === activeWorldTab).map(item => `<button class="${item[0] === activeWorldTab ? 'active' : ''}" data-tab="${item[0]}" type="button" role="tab" aria-selected="${item[0] === activeWorldTab ? 'true' : 'false'}" onclick="switchSongWorldTab('${item[0]}')"><span>${item[1]}</span></button>`).join('');
+    body.innerHTML = `<article class="song-world record-room" data-world-tab="${escapeAttr(activeWorldTab)}"><nav class="era-breadcrumb"><button type="button" onclick="closeWorldsHub()">← ${songWorldOrigin?.view === 'eras' ? 'back to eras' : songWorldOrigin ? 'back to songs' : 'back'}</button></nav><div class="song-spread" data-world-tab="${escapeAttr(activeWorldTab)}" style="--world-color:${escapeAttr(group.moodColor)}"><aside class="record-sleeve"><div class="song-world-art">${art}</div><div class="record-copy"><div class="song-world-id"><div class="worlds-kicker">${escapeHtml(lead.getAttribute('data-era-names') || 'song world')}</div><div class="world-title-heading"><h2>${escapeHtml(group.title)}</h2></div><div class="world-title-editor" id="worldTitleEditor" hidden><input id="worldTitleInput" type="text" maxlength="120" value="${escapeAttr(group.title)}" aria-label="world title"><button class="world-action" id="worldTitleSave" type="button" onclick="saveWorldTitle(decodeURIComponent('${encodeURIComponent(group.key)}'))">save title</button></div><p>${escapeHtml(/^bandlab project preserved/i.test(group.summary || '') ? '' : group.summary || '')}</p></div><div class="song-world-controls"><button class="world-action primary" type="button" onclick="openWorldAsset(decodeURIComponent('${encodeURIComponent(worldRowKey(lead))}'))">${group.audio.length ? 'play ' + escapeHtml(lead.getAttribute('data-ver') || 'featured recording') : 'open artifact'}</button><details class="world-more-actions"><summary class="world-action">more</summary><div>${isAdmin ? '<button type="button" class="world-action" onclick="toggleWorldTitleEditor()">rename world</button>' : ''}${accentPicker}${coverPicker.replace('world-cover-picker','world-action')}${isAdmin ? `<button class="world-action" type="button" onclick="queueWorldForLive(decodeURIComponent('${encodeURIComponent(group.key)}'))">queue live</button>` : ''}</div></details></div></div></aside><div class="record-sections"><nav class="record-tabs" role="tablist" aria-label="song world sections">${tabs}</nav><div class="record-panel" role="tabpanel">${worldTabContent(group,activeWorldTab,lead)}</div></div></div></article>`;
     body.scrollTo({ top:0,left:0,behavior:'auto' });
     if(activeWorldTab === 'versions' && group.audio.length > 1) setupComparison(group);
     setAppSection('worlds');
@@ -532,36 +568,6 @@
   function openSongWorldForRow(row) {
     row = canonicalRow(row);
     if(row) openSongWorld(projectKeyForRow(row),'overview');
-  }
-
-  function renderVersionConstellation(key) {
-    var groups = worldGroups();
-    var group = getWorld(key) || groups[0];
-    if(!group) return renderWorldsLanding();
-    activeWorldKey = group.key;
-    worldsCurrentView = 'constellation';
-    setWorldNav('constellation');
-    destroyWorldAudioTools();
-    var rows = group.rows.slice(0, 18);
-    var origin = group.audio[group.audio.length - 1] || rows[0];
-    var satellites = rows.filter(row => row !== origin);
-    var positions = satellites.map((row,index) => {
-      var angle = (Math.PI * 2 * index / Math.max(1,satellites.length)) - Math.PI / 2;
-      var ring = 31 + (index % 3) * 4;
-      return { row, x:50 + Math.cos(angle) * ring, y:50 + Math.sin(angle) * ring };
-    });
-    var options = groups.map(item => `<option value="${escapeAttr(item.key)}"${item.key === group.key ? ' selected' : ''}>${escapeHtml(item.title)}</option>`).join('');
-    document.getElementById('worldsBody').innerHTML = `<section class="worlds-intro"><div class="worlds-intro-copy"><div class="worlds-kicker">version constellation / one source, many states</div><h1 class="worlds-title">${escapeHtml(group.title)}</h1><p class="worlds-copy">Every bounce, visual, note and artifact holds its position around the current version. Select a node to open the original archive file.</p></div><select id="constellationSelect" onchange="renderVersionConstellation(this.value)">${options}</select></section><div class="constellation-shell"><svg class="constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${positions.map(pos => `<line x1="50" y1="50" x2="${pos.x.toFixed(2)}" y2="${pos.y.toFixed(2)}"></line>`).join('')}</svg><button class="constellation-node origin" type="button" style="--x:50%;--y:50%" onclick="openWorldAsset(decodeURIComponent('${encodeURIComponent(worldRowKey(origin))}'))">${escapeHtml(origin.getAttribute('data-title') || group.title)}<br>${escapeHtml(origin.getAttribute('data-ver') || 'origin')}</button>${positions.map(pos => { var rgb = worldColorChannels(pos.row.getAttribute('data-mood-color')); return `<button class="constellation-node" type="button" style="--x:${pos.x.toFixed(2)}%;--y:${pos.y.toFixed(2)}%;--node-r:${rgb.split(',')[0]};--node-g:${rgb.split(',')[1]};--node-b:${rgb.split(',')[2]}" onclick="openWorldAsset(decodeURIComponent('${encodeURIComponent(worldRowKey(pos.row))}'))">${escapeHtml(pos.row.getAttribute('data-ver') || pos.row.getAttribute('data-type'))}<br>${escapeHtml(pos.row.getAttribute('data-asset-role') || pos.row.getAttribute('data-type'))}</button>`; }).join('')}<div class="constellation-legend">origin at the center / versions, notes, visuals and artifacts orbit by archive relationship</div></div>`;
-  }
-
-  function renderArchiveObject(key, style) {
-    var group = getWorld(key);
-    if(!group) return;
-    activeWorldKey = group.key;
-    destroyWorldAudioTools();
-    var objectStyle = safeObjectStyle(style || group.objectStyle || 'case');
-    var lead = group.audio[group.audio.length - 1] || group.rows[0];
-    document.getElementById('worldsBody').innerHTML = `<div class="object-room"><div class="archive-object ${escapeAttr(objectStyle)}"><div class="object-label"><strong>${escapeHtml(group.title)}</strong><span>${escapeHtml(group.rows.length + ' files / ' + (lead.getAttribute('data-ver') || 'archive object'))}</span></div><div class="object-files">${group.rows.slice(0,10).map(row => `<button type="button" onclick="openWorldAsset(decodeURIComponent('${encodeURIComponent(worldRowKey(row))}'))">${escapeHtml(row.getAttribute('data-ver') || row.getAttribute('data-type'))}</button>`).join('')}</div></div><div class="object-controls"><button class="object-control" type="button" onclick="openSongWorld(decodeURIComponent('${encodeURIComponent(group.key)}'))">back to world</button>${['case','notebook','tape','contact-sheet'].map(item => `<button class="object-control${item === objectStyle ? ' active' : ''}" type="button" onclick="renderArchiveObject(decodeURIComponent('${encodeURIComponent(group.key)}'),'${item}')">${item.replace('-',' ')}</button>`).join('')}</div></div>`;
   }
 
   function comparisonHtml(group) {
@@ -662,40 +668,6 @@
 
   function destroyWorldAudioTools() { destroyComparison(); }
 
-  function radioRows(mode) {
-    var rows = baseRows().filter(row => row.getAttribute('data-type') === 'audio' && rowMediaUrl(row));
-    mode = mode || archiveSettings?.radioMode || 'deep';
-    if(mode === 'recent') rows.sort((a,b) => (b.getAttribute('data-date') || '').localeCompare(a.getAttribute('data-date') || ''));
-    if(mode === 'demos') rows = rows.filter(row => /demo|rough|raw|v1/i.test([row.getAttribute('data-title'),row.getAttribute('data-ver'),row.getAttribute('data-mood')].join(' ')));
-    if(mode === 'instrumentals') rows = rows.filter(row => /instrumental|beat|prod/i.test([row.getAttribute('data-title'),row.getAttribute('data-asset-role')].join(' ')));
-    if(!rows.length && mode !== 'deep') return radioRows('deep');
-    return rows;
-  }
-
-  function shuffleRows(rows) {
-    return rows.map(row => ({row,sort:Math.random()})).sort((a,b) => a.sort-b.sort).map(item => item.row);
-  }
-
-  function startArchiveRadio(mode) {
-    mode = mode || archiveSettings?.radioMode || 'deep';
-    archiveSettings.radioMode = mode;
-    saveArchiveSettings();
-    var rows = radioRows(mode);
-    if(!rows.length) return showAppNotice('archive radio needs at least one playable audio file.','error');
-    audioQueue = mode === 'recent' ? rows : shuffleRows(rows);
-    queueIndex = -1;
-    playTrackFromQueue(0);
-    if(document.getElementById('worldsViewport')?.classList.contains('active')) {
-      setAppSection('worlds');
-      window.setTimeout(renderArchiveRadio,80);
-    }
-  }
-
-  function renderArchiveRadio() {
-    var mode = archiveSettings?.radioMode || 'deep';
-    var playing = document.querySelector('.frow.playing');
-    document.getElementById('worldsBody').innerHTML = `<section class="radio-station ${currentAudio && !currentAudio.paused ? '' : 'paused'}"><div class="radio-orbit"><div class="radio-disc"></div></div><div class="radio-copy"><div class="worlds-kicker">archive radio / ${escapeHtml(mode)}</div><h2>the vault keeps moving.</h2><p>A continuous station built from the files already inside Akrasia. Change the logic without losing the archive's order.</p><div class="radio-modes">${[['deep','deep archive'],['recent','recent'],['demos','demos + roughs'],['instrumentals','instrumentals'],['versions','song versions']].map(item => `<button class="world-action${item[0] === mode ? ' active' : ''}" type="button" onclick="startArchiveRadio('${item[0]}')">${item[1]}</button>`).join('')}</div><div class="radio-now"><small>${playing ? 'on the signal now' : 'station waiting'}</small><strong>${escapeHtml(playing?.getAttribute('data-title') || 'press a mode to begin')}</strong><div class="song-world-controls" style="margin-top:10px"><button class="world-action" type="button" onclick="toggleCurrentPlayback();setTimeout(renderArchiveRadio,80)">${currentAudio && !currentAudio.paused ? 'pause' : 'play'}</button><button class="world-action" type="button" onclick="playNextTrack();setAppSection('worlds')">next</button><button class="world-action" type="button" onclick="openWorldPlayer()">open player</button></div></div></div></section>`;
-  }
 
   function listeningHistory() {
     try { var value = JSON.parse(localStorage.getItem('akrasia_listening_history') || '[]'); return Array.isArray(value) ? value : []; }
@@ -751,7 +723,7 @@
   }
 
   function defaultArchiveSettings() {
-    return { motion:window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'calm' : 'full', blur:true, contrast:'standard', lyricScale:1, glowScale:1, rememberHistory:true, resumePlayback:true, radioMode:'deep' };
+    return { motion:window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'calm' : 'full', blur:true, contrast:'standard', lyricScale:1, glowScale:1, rememberHistory:true, resumePlayback:true };
   }
 
   function loadArchiveSettings() {
@@ -760,7 +732,6 @@
     archiveSettings = Object.assign(defaultArchiveSettings(),stored);
     archiveSettings.motion = ['full','calm','off'].includes(archiveSettings.motion) ? archiveSettings.motion : 'full';
     archiveSettings.contrast = ['standard','high'].includes(archiveSettings.contrast) ? archiveSettings.contrast : 'standard';
-    archiveSettings.radioMode = ['deep','recent','demos','instrumentals','versions'].includes(archiveSettings.radioMode) ? archiveSettings.radioMode : 'deep';
     archiveSettings.lyricScale = Math.max(.75,Math.min(1.45,Number(archiveSettings.lyricScale) || 1));
     archiveSettings.glowScale = Math.max(0,Math.min(1.5,Number(archiveSettings.glowScale) || 1));
     applyArchiveSettings();
@@ -787,22 +758,31 @@
 
   function applyArchiveSettings() {
     if(!archiveSettings) return;
+    applyArchiveSettingValue('motion');
+    applyArchiveSettingValue('blur');
+    applyArchiveSettingValue('contrast');
+    applyArchiveSettingValue('lyricScale');
+    applyArchiveSettingValue('glowScale');
+  }
+
+  function applyArchiveSettingValue(key) {
+    if(!archiveSettings) return;
     var root = document.documentElement;
-    root.dataset.motion = archiveSettings.motion;
-    root.dataset.blur = archiveSettings.blur ? 'on' : 'off';
-    root.dataset.contrast = archiveSettings.contrast;
-    root.style.setProperty('--user-lyric-scale',archiveSettings.lyricScale);
-    root.style.setProperty('--user-glow-scale',archiveSettings.glowScale);
+    if(key === 'motion') root.dataset.motion = archiveSettings.motion;
+    if(key === 'blur') root.dataset.blur = archiveSettings.blur ? 'on' : 'off';
+    if(key === 'contrast') root.dataset.contrast = archiveSettings.contrast;
+    if(key === 'lyricScale') root.style.setProperty('--user-lyric-scale',archiveSettings.lyricScale);
+    if(key === 'glowScale') root.style.setProperty('--user-glow-scale',archiveSettings.glowScale);
   }
 
   function settingToggleHtml(key,title,copy) {
     var on = Boolean(archiveSettings[key]);
-    return `<div class="setting-row"><div class="setting-copy"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(copy)}</span></div><button class="setting-toggle ${on ? 'on' : ''}" type="button" aria-label="${escapeAttr(title)}" aria-pressed="${on}" onclick="toggleArchiveSetting('${key}')"><i></i></button></div>`;
+    return `<div class="setting-row"><div class="setting-copy"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(copy)}</span></div><button class="setting-toggle ${on ? 'on' : ''}" type="button" aria-label="${escapeAttr(title)}" aria-pressed="${on}" onclick="toggleArchiveSetting('${key}',this)"><i></i></button></div>`;
   }
 
   function openSettings() {
-    closeWorldsHub(false);
     var viewport = document.getElementById('settingsViewport');
+    document.body.classList.add('settings-open');
     openAnimatedSurface(viewport);
     viewport.setAttribute('aria-hidden','false');
     renderSettingsPage();
@@ -813,32 +793,34 @@
   function closeSettings(restore) {
     var viewport = document.getElementById('settingsViewport');
     if(viewport) viewport.setAttribute('aria-hidden','true');
-    closeAnimatedSurface(viewport, function(){
-      if(restore !== false) restoreUnderlyingSection();
-      syncMobileExitControl();
-    });
+    document.body.classList.remove('settings-open');
+    closeAnimatedSurface(viewport, syncMobileExitControl);
+    if(restore !== false) restoreUnderlyingSection();
   }
 
   function renderSettingsPage() {
     var historyCount = listeningHistory().length;
-    document.getElementById('settingsGroups').innerHTML = `<section class="settings-group"><h3>motion + atmosphere</h3><div class="setting-row"><div class="setting-copy"><strong>motion level</strong><span>Full movement, a calmer rhythm, or no transitions.</span></div><select onchange="setArchiveSetting('motion',this.value)"><option value="full"${archiveSettings.motion === 'full' ? ' selected' : ''}>full</option><option value="calm"${archiveSettings.motion === 'calm' ? ' selected' : ''}>calm</option><option value="off"${archiveSettings.motion === 'off' ? ' selected' : ''}>off</option></select></div>${settingToggleHtml('blur','glass blur','Disable backdrop blur for clarity or performance.')}<div class="setting-row"><div class="setting-copy"><strong>contrast</strong><span>Increase borders and secondary text visibility.</span></div><select onchange="setArchiveSetting('contrast',this.value)"><option value="standard"${archiveSettings.contrast === 'standard' ? ' selected' : ''}>standard</option><option value="high"${archiveSettings.contrast === 'high' ? ' selected' : ''}>high</option></select></div><div class="setting-row"><div class="setting-copy"><strong>reactive glow</strong><span>Controls lyric and player atmosphere intensity.</span></div><input type="range" min="0" max="150" value="${Math.round(archiveSettings.glowScale * 100)}" oninput="setArchiveSetting('glowScale',this.value/100,false)" onchange="saveArchiveSettings()"></div></section><section class="settings-group"><h3>lyrics + listening</h3><div class="setting-row"><div class="setting-copy"><strong>lyric size</strong><span>Scale focused synced lyrics without breaking the layout.</span></div><input type="range" min="75" max="145" value="${Math.round(archiveSettings.lyricScale * 100)}" oninput="setArchiveSetting('lyricScale',this.value/100,false)" onchange="saveArchiveSettings()"></div>${settingToggleHtml('rememberHistory','listening history',`Remember progress for up to 60 files on this device. ${historyCount} saved now.`)}${settingToggleHtml('resumePlayback','resume playback','Continue a song from its last meaningful position.')}<div class="setting-row"><div class="setting-copy"><strong>clear listening history</strong><span>Remove saved positions from this device.</span></div><button class="settings-action" type="button" onclick="clearListeningHistory();renderSettingsPage()">clear</button></div></section><section class="settings-group"><h3>archive radio + introduction</h3><div class="setting-row"><div class="setting-copy"><strong>default radio signal</strong><span>The mode Archive Radio starts with.</span></div><select onchange="setArchiveSetting('radioMode',this.value)"><option value="deep"${archiveSettings.radioMode === 'deep' ? ' selected' : ''}>deep archive</option><option value="recent"${archiveSettings.radioMode === 'recent' ? ' selected' : ''}>recent</option><option value="demos"${archiveSettings.radioMode === 'demos' ? ' selected' : ''}>demos + roughs</option><option value="instrumentals"${archiveSettings.radioMode === 'instrumentals' ? ' selected' : ''}>instrumentals</option><option value="versions"${archiveSettings.radioMode === 'versions' ? ' selected' : ''}>song versions</option></select></div><div class="setting-row"><div class="setting-copy"><strong>replay motion introduction</strong><span>The title sequence normally appears only on the first visit.</span></div><button class="settings-action" type="button" onclick="replayArchiveIntro()">replay</button></div></section>`;
+    document.getElementById('settingsGroups').innerHTML = `<section class="settings-group"><h3>motion + display</h3><div class="setting-row"><div class="setting-copy"><strong>motion</strong><span>Choose the full interface, a quieter rhythm, or no transitions.</span></div><select onchange="setArchiveSetting('motion',this.value)"><option value="full"${archiveSettings.motion === 'full' ? ' selected' : ''}>full</option><option value="calm"${archiveSettings.motion === 'calm' ? ' selected' : ''}>calm</option><option value="off"${archiveSettings.motion === 'off' ? ' selected' : ''}>off</option></select></div>${settingToggleHtml('blur','glass blur','Turn translucent blur on or off.')}<div class="setting-row"><div class="setting-copy"><strong>contrast</strong><span>Strengthen borders and secondary text.</span></div><select onchange="setArchiveSetting('contrast',this.value)"><option value="standard"${archiveSettings.contrast === 'standard' ? ' selected' : ''}>standard</option><option value="high"${archiveSettings.contrast === 'high' ? ' selected' : ''}>high</option></select></div><div class="setting-row"><div class="setting-copy"><strong>reactive glow</strong><span>Set the intensity of lyric and player light.</span></div><input type="range" min="0" max="150" value="${Math.round(archiveSettings.glowScale * 100)}" oninput="syncRangeControl(this);setArchiveSetting('glowScale',this.value/100,false)" onchange="saveArchiveSettings()"></div></section><section class="settings-group"><h3>lyrics + playback</h3><div class="setting-row"><div class="setting-copy"><strong>lyric size</strong><span>Scale focused synchronized lyrics.</span></div><input type="range" min="75" max="145" value="${Math.round(archiveSettings.lyricScale * 100)}" oninput="syncRangeControl(this);setArchiveSetting('lyricScale',this.value/100,false)" onchange="saveArchiveSettings()"></div>${settingToggleHtml('rememberHistory','listening history',`${historyCount} saved position${historyCount === 1 ? '' : 's'} on this device.`)}${settingToggleHtml('resumePlayback','resume playback','Continue from the last meaningful position.')}<div class="setting-row"><div class="setting-copy"><strong>clear listening history</strong><span>Remove every saved position from this device.</span></div><button class="settings-action" type="button" onclick="clearListeningHistory();renderSettingsPage()">clear</button></div></section><section class="settings-group"><h3>opening</h3><div class="setting-row"><div class="setting-copy"><strong>opening cinematic</strong><span>Replay the first-visit introduction.</span></div><button class="settings-action" type="button" onclick="replayArchiveIntro()">replay</button></div></section><section class="settings-group settings-reference"><h3>reference</h3><div class="setting-row"><div class="setting-copy"><strong>akrasia guidelines</strong><span>Open the local identity and interface guide.</span></div><button class="settings-action" type="button" onclick="window.open('AKRASIA_GUIDELINES.html','_blank','noopener')">open guide</button></div></section>`;
     initRangeControls(document.getElementById('settingsGroups'));
   }
 
-  function toggleArchiveSetting(key) {
+  function toggleArchiveSetting(key,control) {
     archiveSettings[key] = !archiveSettings[key];
     saveArchiveSettings();
-    renderSettingsPage();
+    if(control) {
+      control.classList.toggle('on',Boolean(archiveSettings[key]));
+      control.setAttribute('aria-pressed',archiveSettings[key] ? 'true' : 'false');
+    }
   }
 
   function setArchiveSetting(key,value,persist) {
     archiveSettings[key] = value;
-    applyArchiveSettings();
-    if(persist !== false) { saveArchiveSettings(); renderSettingsPage(); }
+    applyArchiveSettingValue(key);
+    if(persist !== false) saveArchiveSettings();
   }
 
   function replayArchiveIntro() {
-    try { localStorage.removeItem('akrasia_motion_intro_seen_v1'); } catch(error) {}
+    try { localStorage.removeItem('akrasia_cinematic_intro_seen_v3'); } catch(error) {}
     window.location.reload();
   }
 

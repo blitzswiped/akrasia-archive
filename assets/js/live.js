@@ -145,7 +145,8 @@
   }
 
   function openLiveRoom() {
-    if(typeof ensureArchiveSetupForLive === 'function' && !ensureArchiveSetupForLive()) return;
+    if(document.getElementById('worldsViewport')?.classList.contains('active')) closeWorldsHub(false);
+    if(document.getElementById('settingsViewport')?.classList.contains('active')) closeSettings(false);
     closeNowInfo();
     document.getElementById('fsPlayer').classList.remove('active');
     document.getElementById('timelinePanel').classList.remove('active');
@@ -496,13 +497,14 @@
       || (row ? songAccentForRow(row) : deterministicSongAccent(state.project_id || state.project_key || state.title || state.id || 'live'));
     var liveColor = hexToRgb(liveAccent);
     setLiveColor(liveColor);
-    var title = isLive ? (state.title || (row && row.getAttribute('data-title')) || 'live signal') : 'live room';
+    var title = isLive ? (state.title || (row && row.getAttribute('data-title')) || 'live signal') : (phase === 'countdown' ? 'starting soon' : phase === 'ended' ? 'session ended' : 'off air');
     var type = isLive ? (state.type || (row && row.getAttribute('data-type')) || 'asset') : 'none';
     var folder = isLive ? (state.folder || (row && row.getAttribute('data-sub')) || 'archive') : 'waiting for angel to start a session';
     var version = isLive ? (state.version || (row && row.getAttribute('data-ver')) || '') : '';
     document.getElementById('liveKicker').textContent = isRehearsal ? 'private rehearsal / not broadcasting' : (phase === 'live' || phase === 'paused' ? 'live / angel is broadcasting' : (phase === 'countdown' ? 'live / signal incoming' : (phase === 'ended' ? 'broadcast ended' : 'offline / waiting for signal')));
     document.getElementById('liveTitle').textContent = title;
-    document.getElementById('liveSub').textContent = isLive ? `${folder} / ${version} / ${type}` : 'join when angel starts a session. music, videos, images, and archive notes can all be pushed live into the room.';
+    document.getElementById('liveSub').textContent = isLive ? [version,type].filter(Boolean).join(' · ') : 'Angel’s next broadcast will play here.';
+    if(!isLive || !state.playing) document.getElementById('liveListenAgain').hidden = true;
     document.getElementById('liveStateText').textContent = isRehearsal ? (state.playing ? 'rehearsing' : 'armed') : phaseText;
     document.getElementById('liveTypeText').textContent = type;
     document.getElementById('liveSourceText').textContent = isRehearsal ? 'local preview' : (isLive ? 'live from angel' : 'archive');
@@ -513,6 +515,9 @@
     document.getElementById('liveStageQueue').textContent = queueText;
     document.getElementById('liveStageTime').textContent = isLive ? fmt(liveSyncedPosition(state)) : '--';
     var notes = state.notes || (row && row.getAttribute('data-notes')) || '';
+    document.getElementById('liveNotes').hidden = !notes;
+    document.getElementById('liveNotesTab').hidden = !notes;
+    if(!notes && liveRoomEl?.dataset.mobileTab === 'details') setLiveMobileTab('watch');
     document.getElementById('liveNotes').innerHTML = `<strong>room notes</strong>${escapeHtml(notes || 'no notes are attached to the current live item yet.')}`;
     setMoodTheme(liveAccent);
     setReactiveColor(liveColor);
@@ -608,7 +613,7 @@
     var room = document.getElementById('liveRoom');
     if(!room) return;
     room.setAttribute('data-mobile-tab', tab || 'watch');
-    document.querySelectorAll('#liveMobileTabs button').forEach(btn => btn.classList.toggle('active', btn.textContent.trim() === tab));
+    document.querySelectorAll('#liveMobileTabs button').forEach(btn => btn.classList.toggle('active', (btn.dataset.tab || btn.textContent.trim()) === tab));
   }
 
   function setLiveColor(rgb) {
@@ -722,7 +727,7 @@
   async function loadLiveState() {
     if(!supabaseClient || liveRehearsal) return;
     var result = await supabaseClient.from('archive_live_state').select('*').eq('room_id', 'main').maybeSingle();
-    if(!result.error && result.data) renderLiveState(result.data);
+    if(!result.error && result.data && !liveRehearsal) receiveLiveState(result.data);
   }
 
   function getLiveChatUsername() {
@@ -1495,18 +1500,29 @@
     ].join('|');
   }
 
+  function resumeLiveSound() {
+    var media = livePlaybackEl;
+    if(!media) return;
+    media.muted = false;
+    media.play().then(() => {
+      if(media === livePlaybackEl) document.getElementById('liveListenAgain').hidden = true;
+    }).catch(() => {
+      if(media === livePlaybackEl) document.getElementById('liveListenAgain').hidden = false;
+    });
+  }
+
   function syncLivePlaybackElement(state, asHost) {
     var media = livePlaybackEl || document.querySelector('#livePreview video');
     if(!media) return false;
     if((state.type || 'audio') === 'video') {
       media.controls = Boolean(asHost && isAdmin);
-      media.muted = !asHost;
+      media.muted = false;
     }
     var target = liveSyncedPosition(state);
     if(Number.isFinite(target) && Math.abs((media.currentTime || 0) - target) > 1.2) {
       try { media.currentTime = Math.min(media.duration || target, target); } catch(error) {}
     }
-    if(state.playing && media.paused) media.play().catch(() => {});
+    if(state.playing && media.paused) resumeLiveSound();
     if(!state.playing && !media.paused) media.pause();
     return true;
   }
@@ -1562,20 +1578,20 @@
         if(Number.isFinite(target)) livePlaybackEl.currentTime = target;
       }, { once:true });
       livePlaybackEl.addEventListener('ended', () => handleLiveItemEnded());
-      if(state.playing) livePlaybackEl.play().catch(() => {});
+      if(state.playing) resumeLiveSound();
     } else if(type === 'video') {
       livePlaybackEl = document.querySelector('#livePreview video');
       if(livePlaybackEl) {
         livePlaybackSignature = signature;
         livePlaybackEl.controls = Boolean(asHost && isAdmin);
-        livePlaybackEl.muted = !asHost;
+        livePlaybackEl.muted = false;
         livePlaybackEl.addEventListener('ended', () => handleLiveItemEnded(), { once:true });
         var target = liveSyncedPosition(state);
         livePlaybackEl.addEventListener('loadedmetadata', () => {
           if(Number.isFinite(target)) livePlaybackEl.currentTime = Math.min(livePlaybackEl.duration || target, target);
-          if(state.playing) livePlaybackEl.play().catch(() => {});
+          if(state.playing) resumeLiveSound();
         }, { once:true });
-        if(state.playing) livePlaybackEl.play().catch(() => {});
+        if(state.playing) resumeLiveSound();
       }
     } else if(type === 'image' && state.playing && liveQueueAutoplay) {
       if(signature && signature === liveImageTimerSignature) return;

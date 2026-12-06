@@ -1,5 +1,5 @@
-  const SUPABASE_URL = 'https://eorlnmqguyvnnpxepswv.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVvcmxubXFndXl2bm5weGVwc3d2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0MDAwMTQsImV4cCI6MjA5Nzk3NjAxNH0.vDIAXtRzu5CS0wmznYryX5Y-gscEoPzoTOlu4A-YGvg';
+const SUPABASE_URL = 'https://kivamvxkjuisgpwpnnim.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_tN2grN_hIaOmdMHkp0EkLQ_ZtOChODm';
   const ADMIN_EMAIL = 'angelyzyy@gmail.com';
   const STORAGE_BUCKET = 'archive-assets';
   const PRIVATE_LIVE_BUCKET = 'private-live-assets';
@@ -153,11 +153,17 @@
 
   function openAnimatedSurface(element) {
     if(!element) return;
+    var entering = !element.classList.contains('active');
     var timer = surfaceCloseTimers.get(element);
     if(timer) window.clearTimeout(timer);
     surfaceCloseTimers.delete(element);
-    element.classList.remove('is-closing');
+    element.classList.remove('is-closing','cinematic-arrival');
     element.classList.add('active');
+    if(entering && document.documentElement.dataset.motion !== 'off' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // One short entrance per opening; changing a tab does not restart it.
+      element.classList.add('cinematic-arrival');
+      window.setTimeout(() => element.classList.remove('cinematic-arrival'), 360);
+    }
   }
 
   function closeAnimatedSurface(element, afterClose) {
@@ -172,7 +178,7 @@
     var prior = surfaceCloseTimers.get(element);
     if(prior) window.clearTimeout(prior);
     element.classList.add('is-closing');
-    var timer = window.setTimeout(finish, 310);
+    var timer = window.setTimeout(finish, 300);
     surfaceCloseTimers.set(element,timer);
   }
 
@@ -216,7 +222,7 @@
 
   function returnToArchive() {
     if(document.getElementById('settingsViewport')?.classList.contains('active')) closeSettings();
-    if(document.getElementById('worldsViewport')?.classList.contains('active')) closeWorldsHub();
+    if(document.getElementById('worldsViewport')?.classList.contains('active')) closeWorldsHub(false);
     if(document.getElementById('timelinePanel')?.classList.contains('active')) closeTimelineView();
     if(document.getElementById('liveRoom')?.classList.contains('active')) closeLiveRoom();
     if(document.getElementById('fsPlayer')?.classList.contains('active')) toggleFullscreen();
@@ -247,8 +253,8 @@
   }
 
   function restoreUnderlyingSection() {
-    if(document.getElementById('settingsViewport')?.classList.contains('active')) { setAppSection('settings'); return; }
-    if(document.getElementById('worldsViewport')?.classList.contains('active')) { setAppSection('worlds'); return; }
+    if(document.getElementById('settingsViewport')?.matches('.active:not(.is-closing)')) { setAppSection('settings'); return; }
+    if(document.getElementById('worldsViewport')?.matches('.active:not(.is-closing)')) { setAppSection(worldsCurrentView === 'eras' ? 'eras' : 'worlds'); return; }
     var timeline = document.getElementById('timelinePanel');
     var live = document.getElementById('liveRoom');
     var fs = document.getElementById('fsPlayer');
@@ -256,7 +262,7 @@
       setAppSection(activeMediaType === 'audio' ? 'now playing' : `${activeMediaType} viewer`);
       return;
     }
-    setAppSection(live && live.classList.contains('active') ? 'live' : (timeline && timeline.classList.contains('active') ? 'timeline' : 'archive'));
+    setAppSection(live?.matches('.active:not(.is-closing)') ? 'live' : (timeline?.matches('.active:not(.is-closing)') ? 'timeline' : 'archive'));
   }
 
   function syncMobileExitControl() {
@@ -294,7 +300,7 @@
       toggleFullscreen();
       return;
     }
-    var baseViewport = document.querySelector('#settingsViewport.active,#worldsViewport.active');
+    var baseViewport = document.querySelector('#settingsViewport.active:not(.is-closing)') || document.querySelector('#worldsViewport.active:not(.is-closing)');
     if(baseViewport) return closeViewport(baseViewport.id);
     if(document.getElementById('liveRoom')?.classList.contains('active')) return closeLiveRoom();
     if(document.getElementById('timelinePanel')?.classList.contains('active')) return closeTimelineView();
@@ -307,7 +313,7 @@
     if(!button) return;
     var timelineActive = document.getElementById('timelinePanel')?.classList.contains('active');
     var worldsActive = document.getElementById('worldsViewport')?.classList.contains('active');
-    button.textContent = viewerOrigin === 'timeline' && timelineActive ? 'back to timeline' : (viewerOrigin === 'worlds' && worldsActive ? 'back to worlds' : 'minimize [-]');
+    button.textContent = viewerOrigin === 'timeline' && timelineActive ? 'back to timeline' : (viewerOrigin === 'worlds' && worldsActive ? (worldsCurrentView === 'eras' ? 'back to era' : 'back to song') : 'minimize');
   }
 
   function leaveLiveViewForArchivePlayback() {
@@ -376,7 +382,11 @@
   function setSectionTitle(el, label) {
     if(!el) return;
     var mode = String(label || 'archive');
-    if(el.textContent === mode) return;
+    if(el.textContent === mode || el.dataset.resolveTarget === mode) return;
+    if(typeof resolveCinematicText === 'function') {
+      resolveCinematicText(el,mode);
+      return;
+    }
     el.textContent = mode;
     el.classList.remove('is-switching');
     void el.offsetWidth;
@@ -387,8 +397,15 @@
   }
   function setAppSection(label) {
     var mode = String(label || 'archive');
-    document.body.setAttribute('data-section', mode.toLowerCase().replace(/\s+/g, '-'));
-    setSectionTitle(document.getElementById('appSectionLabel'), mode);
+    var section = mode.toLowerCase().replace(/\s+/g, '-');
+    var prior = document.body.getAttribute('data-section') || 'archive';
+    var breadcrumb = typeof cinematicSectionName === 'function' ? cinematicSectionName(mode) : mode;
+    if(prior !== section && typeof transitionCinematicSection === 'function') transitionCinematicSection(prior,section,breadcrumb);
+    document.body.setAttribute('data-section',section);
+    setSectionTitle(document.getElementById('appSectionLabel'),breadcrumb);
+    var wordmark = document.getElementById('appModeLabel');
+    if(wordmark) wordmark.setAttribute('aria-label',`akrasia / ${breadcrumb}, return to archive`);
+    document.title = `akrasia / ${breadcrumb}`;
     syncMobileExitControl();
   }
   function closeViewport(id) {
@@ -606,6 +623,13 @@
       var sessionData = await supabaseClient.auth.getSession();
       updateAuthState(sessionData.data.session,'INITIAL_SESSION');
       supabaseClient.auth.onAuthStateChange((event, session) => updateAuthState(session,event));
+      var query = new URLSearchParams(window.location.search);
+      var fragment = new URLSearchParams(window.location.hash.slice(1));
+      var authError = fragment.get('error_description') || query.get('error_description');
+      if(!isAdmin && (authError || query.get('admin') === '1')) {
+        adminLogin();
+        if(authError) document.getElementById('adminSignInStatus').textContent = authError;
+      }
       await loadRemoteArchive();
       await loadArchiveExtras();
       setupLiveRealtime();
@@ -659,13 +683,38 @@
   }
 
   async function adminLogin() {
-    if(!supabaseConfigured() || !supabaseClient) return;
-    var email = ADMIN_EMAIL;
-    var result = await supabaseClient.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.href.split('#')[0] }
-    });
-    if(result.error) return;
+    var dialog = document.getElementById('adminSignIn');
+    if(!dialog.open) dialog.showModal();
+  }
+
+  async function submitAdminSignIn(event, verify) {
+    event.preventDefault();
+    var status = document.getElementById('adminSignInStatus');
+    var button = event.submitter;
+    if(!supabaseClient) {
+      status.textContent = 'Sign-in is unavailable. Reload and try again.';
+      return;
+    }
+    if(button) button.disabled = true;
+    status.textContent = verify ? 'Checking code…' : 'Sending email…';
+    try {
+      var result = verify
+        ? await supabaseClient.auth.verifyOtp({ email:ADMIN_EMAIL, token:document.getElementById('adminSignInCode').value.trim(), type:'email' })
+        : await supabaseClient.auth.signInWithOtp({
+            email:ADMIN_EMAIL,
+            options:{ shouldCreateUser:false, emailRedirectTo:new URL('/',window.location.origin).href }
+          });
+      if(result.error) throw result.error;
+      if(verify) {
+        event.target.reset();
+        document.getElementById('adminSignIn').close();
+      }
+      status.textContent = verify ? '' : 'Check your email. Open the sign-in link or enter the code here if your email includes one.';
+    } catch(error) {
+      status.textContent = error.message || 'Sign-in could not finish. Try again.';
+    } finally {
+      if(button) button.disabled = false;
+    }
   }
 
   function adminIndexTap() {

@@ -1,4 +1,6 @@
   // ---- FILE INJECTION ----
+  const BANDLAB_R2_MEDIA_BASE = 'https://akrasia-media.angelyzyy.workers.dev';
+
   function titleForUpload(file, baseTitle, index, total) {
     var cleanName = file && file.name ? cleanSingleLine(file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '), 120) : 'untitled file';
     if(total <= 1) return baseTitle || cleanName || 'untitled file';
@@ -12,6 +14,24 @@
 
   function cleanSourceToken(value, maxLength) {
     return String(value || '').replace(/[^a-z0-9._:-]+/gi,'-').replace(/^-+|-+$/g,'').slice(0,maxLength || 180);
+  }
+
+  function bandlabR2MediaUrl(item) {
+    var projectToken = cleanSourceToken(item.projectId || item.projectSelectionKey,90);
+    var revisionToken = cleanSourceToken(item.revisionId,120);
+    var extension = bandlabAudioExtension(item.file?.name || item.filename) || 'mp3';
+    if(!projectToken || !revisionToken) return '';
+    return `${BANDLAB_R2_MEDIA_BASE}/audio/bandlab/${encodeURIComponent(projectToken)}/${encodeURIComponent(revisionToken)}.${extension}`;
+  }
+
+  async function bandlabR2MediaExists(url, expectedSize) {
+    if(!url) return false;
+    try {
+      var response = await fetch(url,{ method:'HEAD', cache:'no-store' });
+      if(!response.ok) return false;
+      var remoteSize = Number(response.headers.get('content-length')) || 0;
+      return !expectedSize || !remoteSize || remoteSize === Number(expectedSize);
+    } catch(error) { return false; }
   }
 
   function stableSourceHash(value) {
@@ -356,6 +376,7 @@
   function analyzeBandlabPlan() {
     var rows = baseRows();
     var byRevision = new Map();
+    var rowsByProject = new Set();
     var byProjectVersion = new Map();
     var byFileVersion = new Map();
     var byTitleVersion = new Map();
@@ -372,8 +393,9 @@
       var version = String(row.getAttribute('data-ver') || '').toLowerCase();
       var title = cleanSingleLine(row.getAttribute('data-title'),120).toLocaleLowerCase();
       var date = cleanSingleLine(row.getAttribute('data-asset-date'),20);
-      if(revisionId) byRevision.set(revisionId,row);
-      if(projectId && version) byProjectVersion.set(`${projectId}:${version}`,row);
+      if(revisionId) addUniqueMatch(byRevision,revisionId,row);
+      if(projectId) rowsByProject.add(projectId);
+      if(projectId && version) addUniqueMatch(byProjectVersion,`${projectId}:${version}`,row);
       addUniqueMatch(byFileVersion,`${String(row.getAttribute('data-name') || '').toLowerCase()}:${version}`,row);
       addUniqueMatch(byTitleVersion,title && version ? `${title}:${version}` : '',row);
       addUniqueMatch(byDateVersion,date && version ? `${date}:${version}` : '',row);
@@ -392,15 +414,26 @@
         ['title-version',byTitleVersion.get(`${item.archiveTitle.toLocaleLowerCase()}:${version}`)],
         ['unique-date-version',dateVersionKey && sourceDateVersionCounts.get(dateVersionKey) === 1 ? byDateVersion.get(dateVersionKey) : null]
       ];
-      var match = candidates.find(candidate => candidate[1]);
+      var match = candidates.find(([kind,row]) => {
+        if(!row) return false;
+        var knownId = row.getAttribute('data-source-revision-id');
+        return !knownId || !item.revisionId || knownId === item.revisionId;
+      });
+      item.newProject = !rowsByProject.has(item.projectId);
       var existing = match ? match[1] : null;
       item.existingRow = existing;
       item.matchKind = match ? match[0] : '';
-      if(!existing) item.status = 'new';
-      else if(!existing.getAttribute('data-source-revision-id')) item.status = 'changed';
+      var ambiguous = byRevision.get(item.revisionId) === null ||
+        byProjectVersion.get(`${item.projectId}:${version}`) === null ||
+        byFileVersion.get(`${item.filename.toLowerCase()}:${version}`) === null ||
+        byTitleVersion.get(`${item.archiveTitle.toLocaleLowerCase()}:${version}`) === null;
+      if(!existing) item.status = ambiguous ? 'conflict' : 'new';
+      else if(item.matchKind !== 'revision') item.status = 'conflict';
       else {
         var existingSha = String(existing.getAttribute('data-source-sha256') || '').toUpperCase();
-        item.status = item.sha256 && existingSha && item.sha256 !== existingSha ? 'changed' : 'unchanged';
+        var sourceProject = existing.getAttribute('data-source-project-id');
+        item.status = (item.projectId && sourceProject && sourceProject !== item.projectId) ||
+          (item.sha256 && existingSha && item.sha256 !== existingSha) ? 'conflict' : 'unchanged';
       }
       item.analysisSyncNeeded = Boolean(item.analysis && typeof bandlabAnalysisNeedsSync === 'function' && bandlabAnalysisNeedsSync(item));
     });
@@ -517,29 +550,29 @@
     plan.classList.toggle('active',hasItems);
     if(!hasItems) return;
     analyzeBandlabPlan();
-    var counts = { new:0, changed:0, unchanged:0 };
+    var counts = { new:0, changed:0, unchanged:0, conflict:0 };
     bandlabScanState.entries.forEach(item => counts[item.status]++);
     document.getElementById('bandlabProjectCount').textContent = bandlabScanState.projects.length;
     document.getElementById('bandlabVersionCount').textContent = bandlabScanState.entries.length;
     document.getElementById('bandlabNewCount').textContent = counts.new;
-    document.getElementById('bandlabChangedCount').textContent = counts.changed;
+    document.getElementById('bandlabChangedCount').textContent = counts.conflict;
     document.getElementById('bandlabUnchangedCount').textContent = counts.unchanged;
     document.getElementById('bandlabSizeCount').textContent = formatSourceBytes(bandlabScanState.entries.reduce((sum,item) => sum + (item.file.size || 0),0));
     var projects = document.getElementById('bandlabProjects');
     projects.innerHTML = bandlabScanState.projects.map(project => {
-      var projectCounts = { new:0, changed:0, unchanged:0 };
+      var projectCounts = { new:0, changed:0, unchanged:0, conflict:0 };
       project.items.forEach(item => projectCounts[item.status]++);
       var versions = project.items.map(item => item.version);
       var destination = bandlabDestinationForItem(project.items[0]) || 'archive root';
       var analysisCount = project.items.filter(item => item.analysisSyncNeeded).length;
-      return `<label class="bandlab-project"><input type="checkbox" data-bandlab-project="${escapeAttr(project.key)}"${bandlabScanState.selectedProjects.has(project.key) ? ' checked' : ''}><span><strong>${escapeHtml(project.title)}</strong><span>${escapeHtml(versions[0])}${versions.length > 1 ? ` - ${escapeHtml(versions[versions.length - 1])}` : ''} / ${escapeHtml(destination)}</span></span><span class="bandlab-project-status"><b>${project.items.length} version${project.items.length === 1 ? '' : 's'}</b>${projectCounts.new} new / ${projectCounts.changed} changed${analysisCount ? ` / ${analysisCount} analysis` : ''}</span></label>`;
+      return `<label class="bandlab-project"><input type="checkbox" data-bandlab-project="${escapeAttr(project.key)}"${bandlabScanState.selectedProjects.has(project.key) ? ' checked' : ''}><span><strong>${escapeHtml(project.title)}</strong><span>${escapeHtml(versions[0])}${versions.length > 1 ? ` - ${escapeHtml(versions[versions.length - 1])}` : ''} / ${escapeHtml(destination)}</span></span><span class="bandlab-project-status"><b>${project.items.length} version${project.items.length === 1 ? '' : 's'}</b>${project.items.every(i => i.newProject) && projectCounts.new ? 'new song / ' : ''}${projectCounts.new} new revisions / ${projectCounts.unchanged} existing / ${projectCounts.conflict} conflicts skipped${analysisCount ? ` / ${analysisCount} analysis` : ''}</span></label>`;
     }).join('');
     projects.querySelectorAll('[data-bandlab-project]').forEach(input => input.addEventListener('change',function(){
       if(this.checked) bandlabScanState.selectedProjects.add(this.getAttribute('data-bandlab-project'));
       else bandlabScanState.selectedProjects.delete(this.getAttribute('data-bandlab-project'));
       renderBandlabPlan();
     }));
-    var selectedActionable = bandlabScanState.entries.filter(item => bandlabScanState.selectedProjects.has(item.projectSelectionKey) && (item.status !== 'unchanged' || item.analysisSyncNeeded));
+    var selectedActionable = bandlabScanState.entries.filter(item => item.status !== 'conflict' && bandlabScanState.selectedProjects.has(item.projectSelectionKey) && (item.status !== 'unchanged' || item.analysisSyncNeeded));
     var sync = document.getElementById('bandlabSyncBtn');
     if(sync) {
       sync.disabled = bandlabSyncRunning || !selectedActionable.length;
@@ -722,10 +755,19 @@
     var projectToken = cleanSourceToken(item.projectId || item.projectSelectionKey,90) || stableSourceHash(item.projectSelectionKey);
     var revisionToken = cleanSourceToken(item.revisionId,120) || `${projectToken}-${item.version}`;
     var safeName = cleanSourceToken(item.filename,180) || `${item.projectKey}-${item.version}.${bandlabAudioExtension(item.file.name) || 'mp3'}`;
-    var storagePath = `bandlab/${projectToken}/${revisionToken}-${safeName}`.slice(0,500);
     await verifyBandlabFileHash(item);
-    var upload = await supabaseClient.storage.from(STORAGE_BUCKET).upload(storagePath,item.file,{ upsert:true, contentType:item.file.type || undefined, cacheControl:'3600' });
-    if(upload.error) throw upload.error;
+    var existingId = item.existingRow && item.existingRow.getAttribute('data-id');
+    if(existingId) throw new Error('Revision already exists; rescan before importing.');
+    var sourceMatch = await supabaseClient.from('archive_source_provenance').select('asset_id').eq('source_kind','bandlab').eq('source_revision_id',item.revisionId).maybeSingle();
+    if(sourceMatch.error) throw sourceMatch.error;
+    if(sourceMatch.data) throw new Error('Revision already imported; rescan before uploading.');
+    var r2Url = bandlabR2MediaUrl(item);
+    var useR2 = await bandlabR2MediaExists(r2Url,item.file.size);
+    var storagePath = useR2 ? '' : `bandlab/${projectToken}/${revisionToken}-${safeName}`.slice(0,500);
+    if(!useR2) {
+      var upload = await supabaseClient.storage.from(STORAGE_BUCKET).upload(storagePath,item.file,{ upsert:false, contentType:item.file.type || undefined, cacheControl:'3600' });
+      if(upload.error) throw upload.error;
+    }
     var now = new Date().toISOString();
     var sourceFields = {
       filename:item.filename,
@@ -734,27 +776,13 @@
       asset_time:item.assetTime || null,
       type:'audio',
       size_label:formatSourceBytes(item.file.size),
-      file_url:'',
+      file_url:useR2 ? r2Url : '',
       storage_path:storagePath
     };
     try {
       var projectCover = await bandlabCoverForProject(item.projectId || item.projectSelectionKey);
       if(projectCover) Object.assign(sourceFields,await resolveBandlabCoverFields(projectCover));
     } catch(error) { console.warn('BandLab project cover could not attach',item.projectTitle,error); }
-    var existingId = item.existingRow && item.existingRow.getAttribute('data-id');
-    var replacedStoragePath = item.existingRow && item.existingRow.getAttribute('data-storage-path');
-    if(!existingId) {
-      var sourceMatch = await supabaseClient.from('archive_source_provenance').select('asset_id').eq('source_kind','bandlab').eq('source_revision_id',item.revisionId).maybeSingle();
-      if(sourceMatch.error) throw sourceMatch.error;
-      existingId = sourceMatch.data && sourceMatch.data.asset_id;
-    }
-    if(existingId) {
-      var update = await supabaseClient.from('archive_assets').update(sourceFields).eq('id',existingId).select().single();
-      if(update.error) throw update.error;
-      await saveBandlabProvenance(existingId,item,now);
-      if(replacedStoragePath && replacedStoragePath !== storagePath) await supabaseClient.storage.from(STORAGE_BUCKET).remove([replacedStoragePath]);
-      return update.data;
-    }
     var batch = bandlabDestinationForItem(item);
     var row = Object.assign({},sourceFields,{
       title:item.archiveTitle || item.projectTitle,
@@ -791,6 +819,7 @@
   }
 
   async function syncBandlabRevisionAndAnalysis(item, options) {
+    if(item.status === 'conflict') throw new Error('Resolve the revision identity before importing.');
     var analysisOnly = Boolean(options && options.analysisOnly);
     var record = null;
     var mediaSaved = !analysisOnly && item.status !== 'unchanged';
@@ -811,7 +840,7 @@
   async function runBandlabSync(options) {
     if(!requireAdmin() || bandlabSyncRunning) return;
     var analysisOnly = Boolean(options && options.analysisOnly);
-    var selected = bandlabScanState.entries.filter(item => bandlabScanState.selectedProjects.has(item.projectSelectionKey));
+    var selected = bandlabScanState.entries.filter(item => item.status !== 'conflict' && bandlabScanState.selectedProjects.has(item.projectSelectionKey));
     var queue = analysisOnly
       ? selected.filter(item => item.analysisSyncNeeded && item.existingRow)
       : selected.filter(item => item.status !== 'unchanged' || item.analysisSyncNeeded);

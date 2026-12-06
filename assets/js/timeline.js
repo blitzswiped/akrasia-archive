@@ -45,6 +45,7 @@
     var filterSelect = document.getElementById('timelineFilterSelect');
     if(modeSelect) modeSelect.value = timelineMode;
     if(scaleSelect) scaleSelect.value = timelineScale;
+    if(modeSelect) modeSelect.disabled = ['creative','songs'].includes(timelineScale);
     if(filterSelect) filterSelect.value = timelineAssetFilter;
     document.querySelectorAll('[data-timeline-mode]').forEach(button => {
       var active = button.getAttribute('data-timeline-mode') === timelineMode;
@@ -64,7 +65,7 @@
   }
 
   function setTimelineScale(scale) {
-    if(!['days','months','eras','creative'].includes(scale) || timelineScale === scale) return;
+    if(!['days','months','eras','creative','songs'].includes(scale) || timelineScale === scale) return;
     timelineScale = scale;
     activeTimelineDate = null;
     buildTimeline({ animate:true });
@@ -107,8 +108,10 @@
     if(!panel) return;
     var isActive = !panel.classList.contains('active');
     if(!isActive) return closeTimelineView();
+    if(document.getElementById('worldsViewport')?.classList.contains('active')) closeWorldsHub(false);
+    if(document.getElementById('settingsViewport')?.classList.contains('active')) closeSettings(false);
+    if(document.getElementById('liveRoom')?.classList.contains('active')) closeLiveRoom();
     openAnimatedSurface(panel);
-    if(isActive) document.getElementById('liveRoom').classList.remove('active');
     setAppSection(isActive ? 'timeline' : 'archive');
     syncTimelineControls();
     if(timelineNeedsBuild || !document.getElementById('timelineTrack')?.childElementCount) {
@@ -121,7 +124,8 @@
 
   function closeTimelineView() {
     var panel = document.getElementById('timelinePanel');
-    closeAnimatedSurface(panel, function(){ setAppSection('archive'); syncMobileExitControl(); });
+    closeAnimatedSurface(panel,syncMobileExitControl);
+    restoreUnderlyingSection();
   }
 
   function toggleTimelineMode() {
@@ -169,8 +173,8 @@
     window.cancelAnimationFrame(timelineScrollFrame);
     timelineScrollFrame = 0;
     if(panel) {
-      panel.classList.toggle('immersive', timelineMode === 'immersive');
-      panel.classList.toggle('calendar', timelineMode === 'calendar');
+      panel.classList.toggle('immersive', timelineMode === 'immersive' || ['creative','songs'].includes(timelineScale));
+      panel.classList.toggle('calendar', timelineMode === 'calendar' && !['creative','songs'].includes(timelineScale));
       panel.classList.toggle('creative-era', timelineScale === 'creative');
       panel.setAttribute('data-timeline-scale', timelineScale);
       panel.setAttribute('data-timeline-filter', timelineAssetFilter);
@@ -184,6 +188,8 @@
       }
     }
     syncTimelineControls();
+    document.getElementById('historyNavigator').hidden = true;
+    if(timelineScale === 'songs') return buildSongTimeline(track);
     if(timelineScale === 'creative' && typeof buildCreativeEraTimeline === 'function') return buildCreativeEraTimeline(track);
     if(timelineMode === 'calendar') return buildCalendarTimeline(track);
     var data = timelineGroups();
@@ -298,107 +304,69 @@
     if(activeTimelineDate) document.querySelector('.calendar-day-detail')?.scrollIntoView({ behavior:archiveSettings?.motion === 'off' ? 'auto' : 'smooth', block:'start' });
   }
 
-  function timelineRailDays(days,limit) {
-    limit = Math.max(3,Number(limit) || 9);
-    if(days.length <= limit) return days.slice();
-    var indices = new Set([0,days.length - 1]);
-    for(var index = 1; index < limit - 1; index++) indices.add(Math.round(index * (days.length - 1) / (limit - 1)));
-    return Array.from(indices).sort((a,b) => a - b).map(index => days[index]);
+  function timelineFileButton(row) {
+    var title = row.dataset.title || 'untitled';
+    var label = row.dataset.type === 'audio' ? row.dataset.ver : row.dataset.type;
+    return `<button class="immersive-file" type="button" data-row-key="${escapeAttr(timelineRowKey(row))}"><span class="immersive-file-main"><strong>${escapeHtml(title)}</strong><span class="immersive-file-sub">${escapeHtml(label || '')}</span></span><span aria-hidden="true">${row.dataset.type === 'audio' ? '▷' : '↗'}</span></button>`;
+  }
+
+  function timelineSection(key,title,copy,content,action) {
+    return `<section class="immersive-day history-day" data-immersive-day="${escapeAttr(key)}" data-caption="${escapeAttr(title)}"><header class="immersive-day-label"><strong>${escapeHtml(title)}</strong>${copy ? `<p>${escapeHtml(copy)}</p>` : ''}${action || ''}</header><div class="immersive-files">${content}</div></section>`;
+  }
+
+  function showHistorySections(track,sections) {
+    track.innerHTML = sections.length ? `<div class="immersive-timeline-list">${sections.join('')}</div>` : '<p class="immersive-empty">No entries match this view.</p>';
+    track.scrollTo({top:0,behavior:'instant'});
+    var nav = document.getElementById('historyNavigator');
+    nav.hidden = sections.length < 2;
+    if(historyLayoutObserver) historyLayoutObserver.disconnect();
+    var list = track.querySelector('.immersive-timeline-list');
+    if(list && window.ResizeObserver) {
+      historyLayoutObserver = new ResizeObserver(() => {
+        alignImmersiveRail();
+        updateImmersiveTimelineFocus();
+      });
+      historyLayoutObserver.observe(list);
+      historyLayoutObserver.observe(track);
+    }
+    alignImmersiveRail();
+    updateImmersiveTimelineFocus();
   }
 
   function buildImmersiveTimeline(track, groups, days) {
-    if(!days.length) {
-      track.innerHTML = `<div class="immersive-empty">no ${escapeHtml(timelineAssetFilter === 'all' ? 'dated files' : timelineAssetFilter + ' files')} at this scale</div>`;
-      return;
-    }
-    var railDays = timelineRailDays(days,9);
-    var rails = railDays.map(day => {
-      var index = days.indexOf(day);
-      return `<button class="immersive-rail-mark" type="button" data-rail-day="${escapeAttr(day)}" onclick="jumpToTimelineDay(decodeURIComponent('${encodeURIComponent(day)}'))"><span>${String(index + 1).padStart(2,'0')}</span>${timelineLabelForKey(day)}</button>`;
-    }).join('');
-    var body = days.map((day, dayIndex) => {
-      var rows = groups[day].rows;
-      var moods = Array.from(new Set(rows.map(row => row.getAttribute('data-mood')).filter(Boolean))).slice(0,3);
-      var files = rows.map((row, index) => {
-        var type = row.getAttribute('data-type') || 'asset';
-        var sub = row.getAttribute('data-sub') || 'archive';
-        var ver = row.getAttribute('data-ver') || 'v1';
-        var mood = row.getAttribute('data-mood') || 'raw';
-        var color = row.getAttribute('data-mood-color') || moodColorFor(mood);
-        return `<button class="immersive-file" type="button" data-row-key="${escapeAttr(timelineRowKey(row))}" style="--dot-color:${escapeAttr(color)};--file-index:${Math.min(index, 12)}">
-          <span class="immersive-file-number">${String(index + 1).padStart(2,'0')}</span>
-          <span class="immersive-file-icon"></span>
-          <span class="immersive-file-main">
-            <strong>${escapeHtml(row.getAttribute('data-title') || 'untitled')}</strong>
-            <span class="immersive-file-sub">${escapeHtml(sub)} / ${escapeHtml(type)} / ${escapeHtml(ver)}</span>
-          </span>
-          <span class="immersive-file-actions">
-            <span class="immersive-file-time">${escapeHtml(timelineDisplayTimeForRow(row) || String(index + 1).padStart(2, '0'))}</span>
-            <span class="immersive-info" data-row-key="${escapeAttr(timelineRowKey(row))}">info</span>
-          </span>
-        </button>`;
-      }).join('');
-      var dayColor = rows[0]?.getAttribute('data-mood-color') || moodColorFor(rows[0]?.getAttribute('data-mood') || 'raw');
-      return `<section class="immersive-day" data-immersive-day="${escapeAttr(day)}" style="--day-index:${dayIndex};--dot-color:${escapeAttr(dayColor)}">
-        <div class="immersive-day-label"><small>${timelineScaleLabel()} ${String(dayIndex + 1).padStart(2,'0')}</small><strong>${timelineLabelForKey(day)}</strong><span>${rows.length} indexed${moods.length ? ` / ${escapeHtml(moods.join(' + '))}` : ''}</span></div>
-        <div class="immersive-files">${files}</div>
-      </section>`;
-    }).join('');
-    track.innerHTML = `<div class="immersive-timeline-list">${body}</div><div class="immersive-rail"><div class="immersive-rail-anchors">${rails}</div><button class="immersive-rail-current" type="button" data-rail-day="${escapeAttr(days[0])}" onclick="jumpToTimelineDay(this.getAttribute('data-rail-day'))"><span>current</span><strong>${timelineLabelForKey(days[0])}</strong></button></div>`;
-    alignImmersiveRail();
-    updateImmersiveTimelineFocus();
-    window.setTimeout(function(){ alignImmersiveRail(); updateImmersiveTimelineFocus(); }, 120);
+    showHistorySections(track,days.map(day => timelineSection(day,timelineLabelForKey(day),'',groups[day].rows.map(timelineFileButton).join(''))));
   }
 
-  function cacheImmersiveTimelineLayout() {
-    var track = document.getElementById('timelineTrack');
-    if(!track || timelineMode !== 'immersive') {
-      immersiveTimelineMetrics = [];
-      return immersiveTimelineMetrics;
-    }
-    var trackRect = track.getBoundingClientRect();
-    immersiveTimelineMetrics = Array.from(track.querySelectorAll('.immersive-day')).map(section => {
-      var rect = section.getBoundingClientRect();
-      var top = rect.top - trackRect.top + track.scrollTop;
-      return {
-        section,
-        day: section.getAttribute('data-immersive-day'),
-        top,
-        focus: top + Math.min(rect.height * .24, 150)
-      };
-    });
-    return immersiveTimelineMetrics;
+  function buildSongTimeline(track) {
+    var songs = worldGroups().filter(group => group.audio.length && group.rows.some(timelineRowMatchesFilter));
+    songs.sort((a,b) => (a.audio[0].dataset.date || '').localeCompare(b.audio[0].dataset.date || '') * (timelineAscending ? 1 : -1));
+    showHistorySections(track,songs.map(group => {
+      var rows = group.rows.filter(timelineRowMatchesFilter);
+      if(!timelineAscending) rows.reverse();
+      var first = group.audio[0].dataset.assetDate;
+      var copy = first ? 'First recorded ' + displayDateFromISO(first) : '';
+      var contents = rows.map(row => `<div class="history-recording">${timelineFileButton(row)}${worldReadableNoteText(row) ? `<p>${escapeHtml(worldReadableNoteText(row))}</p>` : ''}</div>`).join('');
+      return timelineSection(group.key,group.title,copy,contents,songStoryButton(group));
+    }));
   }
+
+  var historyLayoutObserver;
 
   function alignImmersiveRail() {
     var track = document.getElementById('timelineTrack');
-    if(!track || timelineMode !== 'immersive') return;
-    var rail = track.querySelector('.immersive-rail');
-    if(!rail) return;
-    var railRect = rail.getBoundingClientRect();
-    var usableRail = Math.max(1, railRect.height - 40);
-    var metrics = cacheImmersiveTimelineLayout();
-    var metricsByDay = new Map(metrics.map(metric => [metric.day, metric]));
-    var firstTop = metrics[0]?.top || 0;
-    var lastTop = metrics[metrics.length - 1]?.top || firstTop + 1;
-    var contentRange = Math.max(1,lastTop - firstTop);
-    rail.querySelectorAll('.immersive-rail-mark').forEach(mark => {
-      var day = mark.getAttribute('data-rail-day');
-      var metric = metricsByDay.get(day);
-      if(!metric) return;
-      var ratio = Math.max(0, Math.min(1, (metric.top - firstTop) / contentRange));
-      mark.style.top = (20 + ratio * usableRail) + 'px';
-    });
+    if(!track) return;
+    track.style.setProperty('--history-height',track.clientHeight + 'px');
+    var origin = track.getBoundingClientRect().top;
+    immersiveTimelineMetrics = Array.from(track.querySelectorAll('.history-day')).map(section => ({
+      section,day:section.dataset.immersiveDay,caption:section.dataset.caption,
+      top:section.getBoundingClientRect().top - origin + track.scrollTop
+    }));
   }
 
-  function jumpToTimelineDay(day) {
+  function scrubHistory(position) {
     var track = document.getElementById('timelineTrack');
-    if(!track) return;
-    if(!immersiveTimelineMetrics.length) cacheImmersiveTimelineLayout();
-    var metric = immersiveTimelineMetrics.find(item => item.day === day);
-    if(!metric) return;
-    var top = Math.max(0, metric.top - track.clientHeight * .12);
-    track.scrollTo({ top, behavior:archiveSettings?.motion === 'off' ? 'auto' : 'smooth' });
+    track.scrollTo({top:Number(position),behavior:'instant'});
+    updateImmersiveTimelineFocus();
   }
 
   function scheduleImmersiveTimelineFocus() {
@@ -411,38 +379,27 @@
 
   function updateImmersiveTimelineFocus() {
     var track = document.getElementById('timelineTrack');
-    if(!track || timelineMode !== 'immersive') return;
-    if(!immersiveTimelineMetrics.length) cacheImmersiveTimelineLayout();
-    if(!immersiveTimelineMetrics.length) return;
-    var focusY = track.scrollTop + track.clientHeight * .38;
-    var currentMetric = immersiveTimelineMetrics.reduce((closest, metric) => {
-      var distance = Math.abs(metric.focus - focusY);
-      return !closest || distance < closest.distance ? { metric, distance } : closest;
-    }, null)?.metric;
-    var current = currentMetric?.section || null;
-    if(current !== currentImmersiveSection) {
+    if(!track || !immersiveTimelineMetrics.length) return;
+    var focusY = track.scrollTop + 13;
+    var lo = 0, hi = immersiveTimelineMetrics.length;
+    while(lo < hi) {
+      var mid = (lo + hi) >>> 1;
+      if(immersiveTimelineMetrics[mid].top <= focusY) lo = mid + 1;
+      else hi = mid;
+    }
+    var index = Math.max(0,lo - 1);
+    var current = immersiveTimelineMetrics[index];
+    if(current.section !== currentImmersiveSection) {
       currentImmersiveSection?.classList.remove('is-current');
-      current?.classList.add('is-current');
-      currentImmersiveSection = current;
-      currentImmersiveRailMark?.classList.remove('is-current');
-      currentImmersiveRailMark = currentMetric ? track.querySelector(`[data-rail-day="${cssEscape(currentMetric.day)}"]`) : null;
-      currentImmersiveRailMark?.classList.add('is-current');
+      current.section.classList.add('is-current');
+      currentImmersiveSection = current.section;
     }
-    var range = Math.max(1, track.scrollHeight - track.clientHeight);
-    var rail = track.querySelector('.immersive-rail');
-    var currentRail = rail?.querySelector('.immersive-rail-current');
-    if(currentMetric && currentRail && rail) {
-      var railRect = rail.getBoundingClientRect();
-      var usableRail = Math.max(1,railRect.height - 40);
-      var firstTop = immersiveTimelineMetrics[0]?.top || 0;
-      var lastTop = immersiveTimelineMetrics[immersiveTimelineMetrics.length - 1]?.top || firstTop + 1;
-      var markerRatio = Math.max(0,Math.min(1,(currentMetric.top - firstTop) / Math.max(1,lastTop - firstTop)));
-      currentRail.style.top = (20 + markerRatio * usableRail) + 'px';
-      currentRail.setAttribute('data-rail-day',currentMetric.day);
-      var currentDate = currentRail.querySelector('strong');
-      if(currentDate) currentDate.textContent = timelineLabelForKey(currentMetric.day);
-    }
-    track.style.setProperty('--timeline-progress', Math.max(0, Math.min(1, track.scrollTop / range)));
+    var nav = document.getElementById('historyNavigator');
+    var range = nav.querySelector('input');
+    range.max = Math.max(1,track.scrollHeight - track.clientHeight);
+    range.value = Math.round(track.scrollTop);
+    range.setAttribute('aria-valuetext',current.caption);
+    nav.querySelector('output').textContent = current.caption;
   }
 
   function timelineRowKey(row) {

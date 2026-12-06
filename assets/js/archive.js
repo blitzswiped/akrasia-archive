@@ -130,7 +130,28 @@
   function toggleFolder(header) {
     var block = header.closest('.folder-block');
     if(!block) return;
-    setFolderCollapsed(block,!block.classList.contains('collapsed'));
+    var contents = block.querySelector(':scope > .folder-contents');
+    var collapse = !block.classList.contains('collapsed');
+    var start = contents?.getBoundingClientRect().height || 0;
+    block._folderMotion?.cancel();
+    block.classList.remove('folder-moving');
+    setFolderCollapsed(block,collapse);
+    if(!contents || !contents.getClientRects().length || archiveSettings?.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var end = collapse ? 0 : contents.scrollHeight;
+    if(start === end) return;
+    block.classList.add('folder-moving');
+    var animation = contents.animate([
+      {height:start+'px',opacity:collapse ? 1 : 0},
+      {height:end+'px',opacity:collapse ? 0 : 1}
+    ],{duration:200,easing:'ease-out'});
+    block._folderMotion = animation;
+    animation.finished.then(() => {
+      if(block._folderMotion === animation) {
+        block.classList.remove('folder-moving');
+        block._folderMotion = null;
+      }
+    },() => {});
+
   }
 
   // Toggle Cover Input based on file type
@@ -558,10 +579,25 @@
     explorer?.classList.toggle('archive-search-active',Boolean(query));
     if(clear) clear.hidden = !query;
 
+    var matchedRows = new Set(rows.filter(row => !terms.length || (typeof archiveRowMatchesStructuredSearch === 'function' ? archiveRowMatchesStructuredSearch(row,query) : terms.every(term => archiveSearchText(row).includes(term)))));
+    if(!isAdmin && terms.length) {
+      var attachedMatches = Array.from(matchedRows).filter(row => row.classList.contains('attached-story'));
+      if(attachedMatches.length) {
+        var audioById = new Map(rows.filter(row => row.dataset.type === 'audio').map(row => [row.dataset.id,row]));
+        var latestBySong = new Map();
+        audioById.forEach(row => {
+          var key = projectKeyForRow(row);
+          if(!latestBySong.has(key) || latestBySong.get(key).dataset.date < row.dataset.date) latestBySong.set(key,row);
+        });
+        attachedMatches.forEach(row => {
+          var owner = audioById.get(row.dataset.recordingId) || latestBySong.get(projectKeyForRow(row));
+          if(owner) matchedRows.add(owner);
+        });
+      }
+    }
     var matches = 0;
     rows.forEach(row => {
-      var searchMatch = !terms.length || (typeof archiveRowMatchesStructuredSearch === 'function' ? archiveRowMatchesStructuredSearch(row,query) : terms.every(term => archiveSearchText(row).includes(term)));
-      var visible = searchMatch && archiveSmartViewMatches(row);
+      var visible = matchedRows.has(row) && (isAdmin || !row.classList.contains('attached-story')) && archiveSmartViewMatches(row);
       row.classList.toggle('archive-search-hidden',!visible);
       if(visible) matches += 1;
     });
@@ -627,31 +663,6 @@
     return rows[Math.abs(dayKey) % rows.length];
   }
 
-  function connectionTitleKey(row) {
-    return String(row.getAttribute('data-title') || '').toLowerCase().replace(/\b(v(?:er(?:sion)?)?\s*\d+|demo|mix|master|rough|final)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  }
-
-  function openArchiveConnections(seedRow) {
-    var candidate = seedRow || document.querySelector('.frow.playing') || fallbackArchiveRow();
-    if(!candidate) return;
-    var openedFromWorlds = document.getElementById('worldsViewport')?.classList.contains('active');
-    var seed = canonicalRow(candidate);
-    var key = connectionTitleKey(seed);
-    var folder = seed.getAttribute('data-sub') || '';
-    var mood = seed.getAttribute('data-mood') || '';
-    var related = baseRows().filter(row => row !== seed && ((key && connectionTitleKey(row) === key) || (folder && row.getAttribute('data-sub') === folder) || (mood && row.getAttribute('data-mood') === mood)));
-    var rows = [seed].concat(related).slice(0, 13);
-    var body = document.getElementById('connectionsBody');
-    var satellites = rows.slice(1).map((row,index,list) => { var angle = Math.PI * 2 * index / Math.max(1,list.length) - Math.PI/2; return {row,x:50+Math.cos(angle)*34,y:50+Math.sin(angle)*36}; });
-    body.innerHTML = `<div class="connection-hero"><h2>${escapeHtml(seed.getAttribute('data-title') || 'archive thread')}</h2><p>Versions, folders, moods, visuals and notes form a spatial thread around the selected file.</p></div><div class="constellation-shell"><svg class="constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${satellites.map(item => `<line x1="50" y1="50" x2="${item.x}" y2="${item.y}"></line>`).join('')}</svg><button class="constellation-node origin connection-item" type="button" style="--x:50%;--y:50%" data-connection-key="${escapeAttr(timelineRowKey(seed))}">${escapeHtml(seed.getAttribute('data-title') || 'origin')}</button>${satellites.map(item => `<button class="constellation-node connection-item" type="button" style="--x:${item.x}%;--y:${item.y}%" data-connection-key="${escapeAttr(timelineRowKey(item.row))}">${escapeHtml(item.row.getAttribute('data-ver') || item.row.getAttribute('data-type'))}<br>${escapeHtml(item.row.getAttribute('data-mood') || '')}</button>`).join('')}<div class="constellation-legend">shared title / folder / mood relationships</div></div>`;
-    body.querySelectorAll('.connection-item').forEach(button => button.addEventListener('click', function(){
-      var row = baseRows().find(item => timelineRowKey(item) === this.getAttribute('data-connection-key'));
-      if(row) { closeViewport('connectionsViewport'); handleRowClick({ target:row, fromWorlds:openedFromWorlds }, row); }
-    }));
-    document.getElementById('connectionsViewport').classList.add('active');
-    setAppSection('connections');
-  }
-
   async function loadRemoteArchive() {
     var result = await supabaseClient.from('archive_assets').select('*').order('created_at', { ascending: false });
     if(result.error) {
@@ -677,6 +688,13 @@
     updateCounts();
     buildQueue();
     if(typeof hydrateArchiveEnrichmentRows === 'function') hydrateArchiveEnrichmentRows();
+    // A visitor may have opened Songs while the remote archive was still loading.
+    var worldsScreen = document.getElementById('worldsViewport');
+    var worldsBody = document.getElementById('worldsBody');
+    if(worldsScreen?.classList.contains('active') && worldsCurrentView === 'worlds' &&
+       !worldsBody?.querySelector('.song-world') && !document.getElementById('worldsSearch')?.value) {
+      renderWorldsLanding();
+    }
     if(bandlabScanState) renderBandlabPlan();
   }
 
@@ -701,14 +719,19 @@
 
   async function hydrateArchiveSignedUrls(records) {
     if(!supabaseClient || !Array.isArray(records) || !records.length) return records;
-    var paths = Array.from(new Set(records.flatMap(record => [record.storage_path,record.cover_storage_path]).filter(Boolean)));
+    // Permanent HTTPS media URLs (including R2) win. Supabase signing stays as
+    // a rollback path for records that have not been migrated yet.
+    var paths = Array.from(new Set(records.flatMap(record => [
+      safeExternalUrl(record.file_url) ? '' : record.storage_path,
+      safeExternalUrl(record.cover_url) ? '' : record.cover_storage_path
+    ]).filter(Boolean)));
     if(!paths.length) return records;
     var result = await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrls(paths,21600);
     if(result.error || !Array.isArray(result.data)) return records;
     var signed = new Map(result.data.filter(item => item && item.path && item.signedUrl).map(item => [item.path,item.signedUrl]));
     records.forEach(record => {
-      if(record.storage_path && signed.has(record.storage_path)) record.file_url = signed.get(record.storage_path);
-      if(record.cover_storage_path && signed.has(record.cover_storage_path)) record.cover_url = signed.get(record.cover_storage_path);
+      if(!safeExternalUrl(record.file_url) && record.storage_path && signed.has(record.storage_path)) record.file_url = signed.get(record.storage_path);
+      if(!safeExternalUrl(record.cover_url) && record.cover_storage_path && signed.has(record.cover_storage_path)) record.cover_url = signed.get(record.cover_storage_path);
     });
     return records;
   }
@@ -1804,10 +1827,10 @@
       <button class="row-play-btn" type="button" aria-label="${playLabel} file" title="${playLabel}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
       </button>
+      ${type === 'audio' ? '<button class="world-btn inline-story" type="button">story</button>' : ''}
       <details class="row-menu">
         <summary aria-label="more file actions" title="more actions">...</summary>
         <div class="row-menu-popover">
-          ${type === 'audio' ? '<button class="world-btn" type="button">song world</button>' : ''}
           <button class="info-btn" type="button">info</button>
           <button class="edit-btn admin-only" type="button">edit</button>
           <button class="delete-btn admin-only" type="button">remove</button>
@@ -1861,6 +1884,7 @@
     row.setAttribute('data-cover-url', record.cover_url || '');
     row.setAttribute('data-storage-path', record.storage_path || '');
     row.setAttribute('data-cover-storage-path', record.cover_storage_path || '');
+    row.dataset.recordingId = record.recording_id || '';
     row.setAttribute('data-project-key', record.project_key || '');
     row.setAttribute('data-world-title', record.world_title || '');
     row.setAttribute('data-asset-role', safeWorldRole(record.asset_role || 'version'));
@@ -2068,9 +2092,18 @@
     }
   }
 
+  function playArchiveEntry() {
+    var lead = worldGroups().find(group => group.audio.length)?.audio.at(-1);
+    if(lead) handleRowClick({target:lead},lead);
+  }
+
   function updateCounts() {
     pruneArchiveSelection();
     var rows = baseRows();
+    var songKeys = new Set(rows.filter(row => row.dataset.type === 'audio').map(projectKeyForRow));
+    rows.filter(row => row.dataset.type === 'text').forEach(row => {
+      row.classList.toggle('attached-story',Boolean(row.dataset.recordingId || songKeys.has(projectKeyForRow(row))));
+    });
     var isLargeLibrary = rows.length >= 160;
     document.body.classList.toggle('large-archive', isLargeLibrary);
     timelineNeedsBuild = true;
@@ -2079,6 +2112,7 @@
     var visual = rows.filter(row => ['image','video'].includes(row.getAttribute('data-type'))).length;
     document.getElementById('itemCount').textContent = `${rows.length} indexed`;
     document.getElementById('statAudio').textContent = audio;
+    document.getElementById('homeListen').hidden = !audio;
     document.getElementById('statVisual').textContent = visual;
     document.getElementById('statAccess').textContent = isAdmin ? 'admin' : 'open';
     document.getElementById('emptyState').classList.toggle('active', rows.length === 0);
@@ -2294,7 +2328,7 @@
     } else if(type === 'video') {
       showMediaInNowPlaying(rowElement, 'video');
     } else if(type === 'audio') {
-      buildQueue(); 
+      buildQueue(rowElement);
       var idx = audioQueue.findIndex(r => r === rowElement);
       if(idx !== -1) playTrackFromQueue(idx);
     }
@@ -2386,6 +2420,11 @@
     document.getElementById('editMood').value = editingRow.getAttribute('data-mood') || '';
     document.getElementById('editMoodColor').value = editingRow.getAttribute('data-mood-color') || moodColorFor(editingRow.getAttribute('data-mood') || 'raw');
     document.getElementById('editProject').value = editingRow.getAttribute('data-project-key') || '';
+    var attachment = document.getElementById('editRecording');
+    attachment.parentElement.hidden = editingRow.dataset.type === 'audio';
+    attachment.replaceChildren(new Option('whole song',''));
+    baseRows().filter(item => item.dataset.type === 'audio' && item.dataset.id).forEach(item => attachment.add(new Option(`${item.dataset.title} · ${item.dataset.ver}`,item.dataset.id)));
+    attachment.value = editingRow.dataset.recordingId || '';
     document.getElementById('editRole').value = safeWorldRole(editingRow.getAttribute('data-asset-role') || 'version');
     document.getElementById('editObjectStyle').value = safeObjectStyle(editingRow.getAttribute('data-object-style') || 'case');
     document.getElementById('editCredits').value = creditsToText(rowCredits(editingRow));
@@ -2416,6 +2455,7 @@
     row.style.setProperty('--mood-color', values.moodColor);
     row.setAttribute('data-notes', values.notes);
     row.setAttribute('data-lyrics', values.lyrics);
+    row.dataset.recordingId = values.recordingId;
     row.setAttribute('data-project-key', values.worldMeta.projectKey);
     row.setAttribute('data-asset-role', values.worldMeta.role);
     row.setAttribute('data-object-style', values.worldMeta.objectStyle);
@@ -2452,6 +2492,7 @@
   async function saveEditedAsset() {
     if(!requireAdmin() || !editingRow) return;
     var values = {
+      recordingId: editingRow.dataset.type === 'audio' ? '' : document.getElementById('editRecording').value,
       title: cleanSingleLine(document.getElementById('editTitle').value, 120) || 'untitled file',
       ver: normalizeVersionLabel(cleanSingleLine(document.getElementById('editVer').value, 24), 'v1'),
       assetDate: document.getElementById('editDate').value || new Date().toISOString().slice(0, 10),
@@ -2502,7 +2543,9 @@
         ,credits: values.worldMeta.credits
         ,world_summary: values.worldMeta.summary
       };
+      if(values.recordingId !== (editingRow.dataset.recordingId || '')) updatePayload.recording_id = values.recordingId || null;
       var result = await supabaseClient.from('archive_assets').update(updatePayload).eq('id', assetId);
+      if(result.error && 'recording_id' in updatePayload) return alert('Could not save the recording attachment. ' + result.error.message);
       if(result.error && /asset_time|synced_lyrics|project_key|world_title|asset_role|object_style|credits|world_summary|schema cache|column/i.test(result.error.message || '')) {
         if(/asset_time/i.test(result.error.message || '')) delete updatePayload.asset_time;
         if(/synced_lyrics|schema cache|column/i.test(result.error.message || '')) delete updatePayload.synced_lyrics;
