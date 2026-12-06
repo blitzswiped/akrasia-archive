@@ -244,3 +244,5 @@ html[data-motion="off"] :is(#worldsViewport.active.cinematic-arrival,#settingsVi
 #adminSignIn input{width:130px}
 #adminSignIn .admin-sign-in-close{position:absolute;right:12px;top:12px}
 #adminSignInStatus:empty{display:none}
+html[data-intro-unavailable] :is(#archiveIntro,.settings-group:has(button[onclick="replayArchiveIntro()"])){display:none!important}
+.era-edit-inline{margin:16px 0;padding:16px;border:1px solid #555;background:#171715}.era-edit-inline summary{cursor:pointer;font-size:16px}.era-edit-inline form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:18px}.era-edit-inline label{display:grid;gap:6px;font:14px Inter,Arial,sans-serif}.era-edit-inline input,.era-edit-inline textarea{width:100%;padding:10px;background:#080808;color:white;border:1px solid #666;font:16px Inter,Arial,sans-serif}.era-edit-inline button{padding:10px;border:1px solid #aaa;background:#eee;color:#111;cursor:pointer}.lyrics-focus-line{opacity:1!important;visibility:visible!important}
