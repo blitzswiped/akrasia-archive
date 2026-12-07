@@ -169,14 +169,12 @@
     var linkHtml = links.length ? links.map(item => `<a href="${escapeAttr(item[1])}" target="_blank" rel="noopener noreferrer">${escapeHtml(item[0])}</a>`).join('') : '<span>no links added</span>';
     meta.innerHTML = `
       <div class="meta-section-title">notes</div>
+      ${isAdmin ? playerInlineEditorHtml(row) : ''}
       ${renderNotesHtml(row.getAttribute('data-notes') || '')}
       <div class="meta-section-title">time synced lyrics</div>
       <div class="lyrics-card">
         ${renderLyricsHtml(parseSyncedLyrics(row.getAttribute('data-lyrics') || ''))}
-        <div class="lyrics-actions admin-only">
-          <textarea class="lyrics-edit-box" id="lyricsQuickEdit" placeholder="[0:12] I [word:.5x]need [word:2x]this now&#10;[0:28] ...">${escapeHtml(row.getAttribute('data-lyrics') || '')}</textarea>
-          <button class="mini-btn" type="button" onclick="saveLyricsFromPlayer()">save lyrics</button>
-        </div>
+
       </div>
       <div class="meta-section-title">dsp / content links</div>
       <div class="link-stack">${linkHtml}</div>
@@ -188,7 +186,67 @@
       </div>
       ${typeof enrichmentMetadataHtml === 'function' ? enrichmentMetadataHtml(row,false) : ''}
     `;
+    var inlineForm = meta.querySelector('.player-inline-editor form');
+    if(inlineForm) inlineForm.archiveRow = canonicalRow(row);
     renderLyricsForRow(row);
+  }
+
+  function openPlayerInlineEditor() {
+    toggleLyricsFocus(false);
+    if(!document.getElementById('fsPlayer').classList.contains('info-open')) toggleNowInfo();
+    var editor = document.querySelector('#archiveMeta .player-inline-editor');
+    if(editor) { editor.open = true; editor.scrollIntoView({block:'nearest'}); editor.querySelector('input')?.focus({preventScroll:true}); }
+  }
+
+  function playerInlineEditorHtml(row) {
+    var lines = parseSyncedLyrics(row.getAttribute('data-lyrics') || '');
+    return `<details class="player-inline-editor"><summary>edit this recording</summary><form onsubmit="savePlayerInline(event,this)">
+      <p>Changes belong to this version. Save to update what listeners see.</p>
+      <label>title<input name="title" maxlength="120" required value="${escapeAttr(row.dataset.title || '')}"></label>
+      <label>version<input name="version" maxlength="24" value="${escapeAttr(row.dataset.ver || '')}"></label>
+      <label>notes<textarea name="notes" rows="6" maxlength="12000">${escapeHtml(row.dataset.notes || '')}</textarea></label>
+      <fieldset><legend>lyrics · one line at a time</legend><div class="inline-lyric-list">${lines.map(line => inlineLyricEditorRow(line)).join('')}</div><button type="button" onclick="this.previousElementSibling.insertAdjacentHTML('beforeend',inlineLyricEditorRow())">add lyric line</button></fieldset>
+      <details><summary>listening links</summary>${['spotify','apple','youtube','soundcloud'].map(key => `<label>${key}<input name="${key}" type="url" value="${escapeAttr(row.getAttribute('data-' + key) || '')}" placeholder="https://"></label>`).join('')}</details>
+      <div class="inline-save"><button type="submit">save changes</button><span role="status"></span></div></form></details>`;
+  }
+
+  function inlineLyricEditorRow(line) {
+    return `<div class="inline-lyric-row"><label>time<input data-inline-time value="${line ? escapeAttr(Math.floor(line.time / 60) + ':' + (line.time % 60).toFixed(3).padStart(6,'0')) : '00:00'}" placeholder="00:12.500" inputmode="decimal" required></label><label>lyric<textarea data-inline-text rows="2">${escapeHtml(line?.text || '')}</textarea></label><button type="button" aria-label="remove lyric line" onclick="this.parentElement.remove()">remove</button></div>`;
+  }
+
+  async function savePlayerInline(event,form) {
+    event.preventDefault();
+    if(!requireAdmin()) return;
+    var row = form.archiveRow;
+    if(!row || !row.dataset.id || !isRemoteReady) return showAppNotice('Connect to the archive before saving.','error');
+    var fields = new FormData(form), cues = [];
+    for(var cue of form.querySelectorAll('.inline-lyric-row')) {
+      var timestamp = cue.querySelector('[data-inline-time]').value.trim();
+      var time = parseLyricTime(timestamp);
+      if(time === null) return showAppNotice('Use minutes:seconds for each lyric time.','error');
+      cues.push({time:time,text:cue.querySelector('[data-inline-text]').value.replace(/\r?\n/g,' ').trim(),stamp:timestamp});
+    }
+    cues.sort((a,b) => a.time-b.time);
+    var lyrics = cleanSyncedLyrics(cues.filter(cue => cue.text).map(cue => `[${cue.stamp}] ${cue.text}`).join('\n'));
+    var payload = {title:cleanSingleLine(fields.get('title'),120),version:normalizeVersionLabel(fields.get('version'),'v1'),notes:cleanMultiline(fields.get('notes'),12000),synced_lyrics:lyrics};
+    for(var key of ['spotify','apple','youtube','soundcloud']) {
+      var value = String(fields.get(key) || '').trim();
+      if(value && !safeExternalUrl(value)) return showAppNotice('Listening links must use https.','error');
+      payload[key + '_url'] = safeExternalUrl(value);
+    }
+    var button = form.querySelector('[type=submit]'), status = form.querySelector('[role=status]');
+    button.disabled = true; status.textContent = 'saving…';
+    try {
+      var result = await supabaseClient.from('archive_assets').update(payload).eq('id',row.dataset.id).select('id').single();
+      if(result.error) throw result.error;
+      Object.entries({title:payload.title,ver:payload.version,notes:payload.notes,lyrics:lyrics,spotify:payload.spotify_url,apple:payload.apple_url,youtube:payload.youtube_url,soundcloud:payload.soundcloud_url}).forEach(([key,value]) => row.setAttribute('data-' + key,value || ''));
+      renderMeta(row);
+      updateNowPlayingDetails(row,row.dataset.type || 'audio');
+      document.getElementById('pbTitle').textContent = payload.title;
+      document.getElementById('fsTitle').textContent = payload.title;
+      showAppNotice('Recording saved.');
+    } catch(error) { status.textContent = error.message || 'Could not save. Your edits are still here.'; }
+    finally { button.disabled = false; }
   }
 
   async function saveLyricsFromPlayer() {
@@ -488,6 +546,9 @@
         ? activeLyricGroups.map((group, index) => `<button class="lyrics-focus-group${group.isPause ? ' pause' : ''}" type="button" data-lyric-index="${index}" onclick="seekToLyricGroup(${index})">${group.isPause ? lyricDotsHtml() : group.lines.map((line,lineIndex) => lyricFocusLineHtml(line,index,lineIndex)).join('')}</button>`).join('')
         : '<div class="lyrics-empty-focus">no synced lyrics for this track yet.</div>';
     }
+    var editButton = document.getElementById('lyricsInlineEditButton');
+    if(editButton) editButton.remove();
+    if(panel && row && isAdmin) panel.insertAdjacentHTML('afterend','<button id="lyricsInlineEditButton" class="inline-lyrics-edit" type="button" onclick="openPlayerInlineEditor()">edit lyrics &amp; notes</button>');
     document.querySelectorAll('.lyrics-toggle').forEach(btn => btn.classList.toggle('has-lyrics', Boolean(activeLyricGroups.length)));
     updateLyricsDisplay(currentAudio ? currentAudio.currentTime : 0, true);
   }

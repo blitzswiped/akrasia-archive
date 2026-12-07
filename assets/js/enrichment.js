@@ -3139,7 +3139,7 @@
       var label = [row.dataset.ver,row.dataset.assetDate && displayDateFromISO(row.dataset.assetDate)].filter(Boolean).join(' · ');
       return `<li><button type="button" data-track="${escapeAttr(worldRowKey(row))}" onclick="openWorldAsset(this.dataset.track)">▷ ${escapeHtml(label)}</button>${row.dataset.notes ? `<p>${escapeHtml(row.dataset.notes)}</p>` : ''}</li>`;
     }).join('')}</ol></details>` : '';
-    return `<article class="era-track"><div class="era-track-line">${group.cover ? `<img loading="lazy" src="${escapeAttr(group.cover)}" alt="" onerror="this.hidden=true">` : ''}<div>${songStoryButton(group)}<p>${escapeHtml([date && displayDateFromISO(date), audio.length && `${audio.length} recording${audio.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</p></div>${lead ? `<button class="listen-disc" aria-label="play ${escapeAttr(group.title)}" data-track="${escapeAttr(worldRowKey(lead))}" onclick="openWorldAsset(this.dataset.track)">▶</button>` : ''}</div>${history}</article>`;
+    return `<article class="era-track"><div class="era-track-line">${group.cover ? `<img loading="lazy" src="${escapeAttr(group.cover)}" alt="" onerror="this.hidden=true">` : ''}<div>${songStoryButton(group)}<p>${escapeHtml([date && displayDateFromISO(date), audio.length && `${audio.length} recording${audio.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</p></div>${lead ? `<button class="listen-disc" aria-label="play ${escapeAttr(group.title)}" data-track="${escapeAttr(worldRowKey(lead))}" onclick="openWorldAsset(this.dataset.track)">▶</button>` : ''}</div>${isAdmin ? `<button class="era-remove-song" type="button" data-era="${escapeAttr(eraId)}" data-song="${escapeAttr(group.key)}" onclick="removeWorldFromArchiveEra(this.dataset.era,this.dataset.song,this)">remove from era</button>` : ''}${history}</article>`;
   }
 
   function openCreativeEraWorld(id) {
@@ -3160,7 +3160,7 @@
     var first = songs.flatMap(group => group.audio.filter(row => inEra.has(row))).sort((a,b) => (a.dataset.date || '').localeCompare(b.dataset.date || ''))[0];
     body.innerHTML = `<article class="era-feature" data-era="${escapeAttr(id)}" style="--ink:${escapeAttr(eraPalette(era))}">
       <nav class="era-breadcrumb" aria-label="era navigation"><button onclick="renderCreativeErasWorlds()">← all eras</button>${parent ? `<button data-era="${escapeAttr(parent.id)}" onclick="openCreativeEraWorld(this.dataset.era)">← ${escapeHtml(parent.name)}</button>` : ''}</nav>
-      ${isAdmin ? `<details class="era-edit-inline"><summary>edit this era</summary><form onsubmit="saveInlineEra(event,this)"><input type="hidden" name="id" value="${escapeAttr(id)}"><label>name<input name="name" value="${escapeAttr(era.name || '')}" maxlength="100" required></label><label>description<textarea name="description" rows="4">${escapeHtml(era.description || '')}</textarea></label><label>notes<textarea name="notes" rows="5">${escapeHtml(era.notes || '')}</textarea></label><label>start<input name="start" type="date" value="${escapeAttr(era.start_date || '')}"></label><label>end<input name="end" type="date" value="${escapeAttr(era.end_date || '')}"></label><button type="submit">save changes</button></form></details>` : ''}
+      ${isAdmin ? inlineEraEditorHtml(era) : ""}
       <header class="era-spread"><div class="era-lede"><time>${escapeHtml(eraDateCaption(era))}</time><h1 tabindex="-1">${escapeHtml(era.name)}</h1>${era.description ? `<p>${escapeHtml(era.description)}</p>` : ''}${first ? `<button class="era-listen" data-track="${escapeAttr(worldRowKey(first))}" onclick="openWorldAsset(this.dataset.track)">▶ &nbsp; play the first recording</button>` : ''}</div>${eraPoster(era,rows)}</header>
       ${era.notes && era.notes !== era.description ? `<section class="era-manuscript"><h2>from the notebook</h2><p>${escapeHtml(era.notes)}</p></section>` : ''}
       ${tracks ? `<section class="era-side"><h2>songs from this period</h2><div class="era-tracks">${tracks}</div></section>` : ''}
@@ -3173,6 +3173,31 @@
     body.querySelector('h1').focus({preventScroll:true});
   }
 
+  function inlineEraEditorHtml(era) {
+    var id = era.id;
+    return `<details class="era-edit-inline"><summary>edit this era</summary><form onsubmit="saveInlineEra(event,this)"><input type="hidden" name="id" value="${escapeAttr(id)}">
+      <label>name<input name="name" value="${escapeAttr(era.name || '')}" maxlength="100" required></label>
+      <label>color<input name="accent_color" type="color" value="${escapeAttr(era.accent_color || '#ffffff')}"></label>
+      <label class="inline-wide">description<textarea name="description" rows="4">${escapeHtml(era.description || '')}</textarea></label>
+      ${archiveEnrichment.eraNotesAvailable ? `<label class="inline-wide">notes<textarea name="notes" rows="6">${escapeHtml(era.notes || '')}</textarea></label>` : ''}
+      <label>start<input name="start" type="date" value="${escapeAttr(era.start_date || '')}"></label><label>end<input name="end" type="date" value="${escapeAttr(era.end_date || '')}"></label>
+      <label>visibility<select name="visibility">${['public','private'].map(value => `<option${value === era.visibility ? ' selected' : ''}>${value}</option>`).join('')}</select></label>
+      <label>cover image<input name="cover" type="file" accept="image/*"></label><label>remove cover<input type="checkbox" name="remove_cover"></label>
+      <div class="inline-save inline-wide"><button type="submit">save era</button><span role="status"></span></div></form>
+      <form class="era-add-song" onsubmit="addSongFromEra(event,this)" data-era="${escapeAttr(id)}"><label>add a song<select name="song">${worldGroups().filter(group => group.audio.length).map(group => `<option value="${escapeAttr(group.key)}">${escapeHtml(group.title)}</option>`).join('')}</select></label><button type="submit">add to era</button></form></details>`;
+  }
+
+  async function addSongFromEra(event,form) {
+    event.preventDefault();
+    if(!requireAdmin()) return;
+    var group = worldGroups().find(group => group.key === form.elements.song.value);
+    if(!group) return;
+    var button = form.querySelector('button'); button.disabled = true;
+    try { await assignEraToRows(group.rows,form.dataset.era,'primary'); await loadArchiveEnrichmentData({force:true}); openCreativeEraWorld(form.dataset.era); }
+    catch(error) { showAppNotice(error.message,'error'); }
+    finally { button.disabled = false; }
+  }
+
   async function saveInlineEra(event, form) {
     event.preventDefault();
     if(!requireAdmin()) return;
@@ -3180,14 +3205,29 @@
     var id = String(fields.get('id'));
     var payload = {name:cleanSingleLine(fields.get('name'),100),description:String(fields.get('description') || '').slice(0,4000),start_date:fields.get('start') || null,end_date:fields.get('end') || null};
     if(archiveEnrichment.eraNotesAvailable) payload.notes = cleanMultiline(fields.get('notes'),12000);
+    payload.accent_color = safeHexColor(fields.get('accent_color'));
+    payload.visibility = fields.get('visibility') === 'private' ? 'private' : 'public';
+    if(payload.start_date && payload.end_date && payload.start_date > payload.end_date) return showAppNotice('The start date must come before the end date.','error');
+    var file = fields.get('cover');
+    if(file && file.size) { var validation = validateAssetFile(file,'image'); if(validation) return showAppNotice(validation,'error'); }
     var button = form.querySelector('button[type=submit]');
     button.disabled = true;
-    var result = await supabaseClient.from('archive_eras').update(payload).eq('id',id);
-    button.disabled = false;
-    if(result.error) return showAppNotice(result.error.message,'error');
+    try {
+    if(fields.get('remove_cover')) { payload.cover_storage_path = ''; payload.cover_url = ''; }
+    else if(file && file.size) {
+      var extension = String(file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+      var path = `era-covers/${id}-${Date.now()}.${extension}`;
+      var upload = await supabaseClient.storage.from(STORAGE_BUCKET).upload(path,file,{contentType:file.type});
+      if(upload.error) throw upload.error;
+      payload.cover_storage_path = path; payload.cover_url = '';
+    }
+    var result = await supabaseClient.from('archive_eras').update(payload).eq('id',id).select('id').single();
+    if(result.error) throw result.error;
     await loadArchiveEnrichmentData({force:true});
     openCreativeEraWorld(id);
     showAppNotice('Era saved.');
+    } catch(error) { form.querySelector('[role=status]').textContent = error.message || 'Could not save. Your edits are still here.'; }
+    finally { button.disabled = false; }
   }
 
   function creativeEraTimelineGroups() {
