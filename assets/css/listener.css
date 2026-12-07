@@ -279,3 +279,25 @@ html[data-intro-unavailable] :is(#archiveIntro,.settings-group:has(button[onclic
   #archiveMeta{overflow-wrap:anywhere}#playerBar{padding-bottom:env(safe-area-inset-bottom)}
   .era-portals{grid-template-columns:minmax(0,1fr)}.era-portal-copy>span{font-size:16px;line-height:1.6}
 }
+#worldsViewport .worlds-body:has(>.era-feature){width:100%;max-width:none;margin:0;padding:16px 16px 100px!important;box-sizing:border-box}
+#worldsViewport .worlds-body:has(>.era-feature)::before{display:none}
+#worldsViewport .era-feature{width:100%;max-width:none;margin:0;padding:clamp(24px,4vw,64px);box-sizing:border-box;border-radius:28px;overflow:clip}
+#worldsViewport .era-feature .era-spread{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);min-height:0;border:0;background:transparent;padding:24px 0 48px;border-radius:24px;overflow:visible}
+#worldsViewport .era-feature .era-lede{min-width:0;padding:0;align-self:center}
+#worldsViewport .era-feature .era-lede h1{font-size:clamp(42px,6vw,96px);line-height:1.02;letter-spacing:-.05em;word-break:normal;overflow-wrap:normal;hyphens:none;text-wrap:balance}
+#worldsViewport .era-feature .era-spread>.era-poster{width:100%;min-width:0;min-height:320px;aspect-ratio:1;border-radius:24px;max-height:640px}
+#worldsViewport .era-feature .era-edit-inline{border-radius:18px;box-sizing:border-box}
+#worldsViewport .era-feature :is(.era-manuscript,.era-track,.era-paper,.story-media,.era-portal){border-radius:18px}
+#worldsViewport .era-feature .era-print{border-radius:12px}
+@media(max-width:900px){
+  #worldsViewport .era-feature .era-spread{grid-template-columns:minmax(0,1fr);gap:28px}
+  #worldsViewport .era-feature .era-spread>.era-poster{grid-row:1;min-height:240px;aspect-ratio:16/10;max-height:420px}
+  #worldsViewport .era-feature .era-lede h1{font-size:clamp(40px,9vw,76px)}
+}
+@media(max-width:640px){
+  #worldsViewport .worlds-body:has(>.era-feature){padding:8px 8px 100px!important}
+  #worldsViewport .era-feature{padding:20px 16px;border-radius:22px}
+  #worldsViewport .era-feature .era-spread{padding:12px 0 28px}
+  #worldsViewport .era-feature .era-spread>.era-poster{border-radius:18px;min-height:220px}
+  #worldsViewport .era-feature .era-lede h1{font-size:clamp(34px,9vw,58px);letter-spacing:-.04em;overflow-wrap:break-word}
+}
