@@ -3162,7 +3162,7 @@
     body.innerHTML = `<article class="era-feature" data-era="${escapeAttr(id)}" style="--ink:${escapeAttr(eraPalette(era))}">
       <nav class="era-breadcrumb" aria-label="era navigation"><button onclick="renderCreativeErasWorlds()">← all eras</button>${parent ? `<button data-era="${escapeAttr(parent.id)}" onclick="openCreativeEraWorld(this.dataset.era)">← ${escapeHtml(parent.name)}</button>` : ''}</nav>
       ${isAdmin ? inlineEraEditorHtml(era) : ""}
-      ${(era.resolved_banner_url || safeExternalUrl(era.banner_url || '')) ? `<div class="era-banner"><img src="${escapeAttr(era.resolved_banner_url || safeExternalUrl(era.banner_url))}" alt="${escapeAttr(era.name)} banner"></div>` : ''}
+      ${eraBannerHtml(era)}
       <header class="era-spread"><div class="era-lede"><time>${escapeHtml(eraDateCaption(era))}</time><h1 tabindex="-1">${escapeHtml(era.name)}</h1>${era.description ? `<p>${escapeHtml(era.description)}</p>` : ''}${first ? `<button class="era-listen" data-track="${escapeAttr(worldRowKey(first))}" onclick="openWorldAsset(this.dataset.track)">▶ &nbsp; play the first recording</button>` : ''}</div>${eraPoster(era,rows)}</header>
       ${era.notes && era.notes !== era.description ? `<section class="era-manuscript"><h2>from the notebook</h2><p>${escapeHtml(era.notes)}</p></section>` : ''}
       ${tracks ? `<section class="era-side"><h2>songs from this period</h2><div class="era-tracks">${tracks}</div></section>` : ''}
@@ -3175,6 +3175,47 @@
     body.querySelector('h1').focus({preventScroll:true});
   }
 
+  function normalizedEraBannerStyle(value) {
+    value = value || {};
+    function number(key,fallback,min,max) { var n = Number(value[key]); return Math.max(min,Math.min(max,Number.isFinite(n) ? n : fallback)); }
+    return {mode:value.mode === 'background' ? 'background' : 'strip',fit:value.fit === 'contain' ? 'contain' : 'cover',x:number('x',50,0,100),y:number('y',50,0,100),height:number('height',360,160,800),opacity:number('opacity',1,.05,1),fade:number('fade',.4,0,1),blur:number('blur',0,0,20)};
+  }
+
+  function eraBannerHtml(era) {
+    var url = era.resolved_banner_url || safeExternalUrl(era.banner_url || '');
+    if(!url) return '';
+    var style = normalizedEraBannerStyle(era.banner_style);
+    return `<div class="era-banner banner-${style.mode}" style="--banner-height:${style.height}px;--banner-opacity:${style.opacity};--banner-fade:${style.fade};--banner-blur:${style.blur}px"><img src="${escapeAttr(url)}" alt="" style="object-fit:${style.fit};object-position:${style.x}% ${style.y}%"></div>`;
+  }
+
+  function eraBannerControls(era) {
+    var style = normalizedEraBannerStyle(era.banner_style);
+    return `<fieldset class="inline-wide banner-controls" oninput="previewEraBanner(this.closest('form'))"><legend>banner appearance</legend>
+      <label>placement<select name="banner_mode"><option value="strip"${style.mode === 'strip' ? ' selected' : ''}>wide banner</option><option value="background"${style.mode === 'background' ? ' selected' : ''}>faded background</option></select></label>
+      <label>image fit<select name="banner_fit"><option value="cover"${style.fit === 'cover' ? ' selected' : ''}>fill / crop</option><option value="contain"${style.fit === 'contain' ? ' selected' : ''}>show entire image</option></select></label>
+      ${[['x','horizontal position',0,100,1],['y','vertical position',0,100,1],['height','height',160,800,10],['opacity','image opacity',.05,1,.05],['fade','dark fade',0,1,.05],['blur','blur',0,20,1]].map(([key,label,min,max,step]) => `<label>${label}<input type="range" name="banner_${key}" min="${min}" max="${max}" step="${step}" value="${style[key]}" oninput="this.nextElementSibling.value=this.value"><output>${style[key]}</output></label>`).join('')}
+      <div class="banner-preview inline-wide">${eraBannerHtml(era) || '<p>Upload a banner to preview its appearance.</p>'}<strong>your era title</strong></div><p class="inline-wide">Preview only until you save. Position chooses which part stays visible when cropped.</p></fieldset>`;
+  }
+
+  function bannerStyleFromForm(form) {
+    var value = {};
+    ['mode','fit','x','y','height','opacity','fade','blur'].forEach(key => value[key] = form.elements['banner_' + key]?.value);
+    return normalizedEraBannerStyle(value);
+  }
+
+  function previewEraBanner(form) {
+    var era = archiveEnrichment.erasById.get(form.elements.id.value);
+    var preview = form.querySelector('.banner-preview');
+    var file = form.elements.banner.files[0];
+    if(file && validateAssetFile(file,'image')) return;
+    if(form.bannerPreviewFile !== file) {
+      if(form.bannerPreviewUrl) URL.revokeObjectURL(form.bannerPreviewUrl);
+      form.bannerPreviewFile = file;
+      form.bannerPreviewUrl = file ? URL.createObjectURL(file) : '';
+    }
+    preview.innerHTML = eraBannerHtml({...era,banner_style:bannerStyleFromForm(form),resolved_banner_url:form.bannerPreviewUrl || era.resolved_banner_url}) + '<strong>your era title</strong>';
+  }
+
   function inlineEraEditorHtml(era) {
     var id = era.id;
     return `<details class="era-edit-inline"><summary>edit this era</summary><form onsubmit="saveInlineEra(event,this)"><input type="hidden" name="id" value="${escapeAttr(id)}">
@@ -3184,7 +3225,8 @@
       ${archiveEnrichment.eraNotesAvailable ? `<label class="inline-wide">notes<textarea name="notes" rows="6">${escapeHtml(era.notes || '')}</textarea></label>` : ''}
       <label>start<input name="start" type="date" value="${escapeAttr(era.start_date || '')}"></label><label>end<input name="end" type="date" value="${escapeAttr(era.end_date || '')}"></label>
       <label>visibility<select name="visibility">${['public','private'].map(value => `<option${value === era.visibility ? ' selected' : ''}>${value}</option>`).join('')}</select></label>
-      <label>cover artwork · images or GIFs<input name="cover" type="file" accept="image/*,.gif"></label><label>wide banner · images or GIFs<input name="banner" type="file" accept="image/*,.gif"></label><label>remove banner<input type="checkbox" name="remove_banner"></label><label>remove cover<input type="checkbox" name="remove_cover"></label>
+      <label>cover artwork · images or GIFs<input name="cover" type="file" accept="image/*,.gif"></label><label>wide banner · images or GIFs<input name="banner" type="file" accept="image/*,.gif" onchange="previewEraBanner(this.form)"></label><label>remove banner<input type="checkbox" name="remove_banner"></label><label>remove cover<input type="checkbox" name="remove_cover"></label>
+      ${eraBannerControls(era)}
       <div class="inline-save inline-wide"><button type="submit">save era</button><span role="status"></span></div></form>
       <form class="era-add-song" onsubmit="addSongFromEra(event,this)" data-era="${escapeAttr(id)}"><label>add a song<select name="song">${worldGroups().filter(group => group.audio.length).map(group => `<option value="${escapeAttr(group.key)}">${escapeHtml(group.title)}</option>`).join('')}</select></label><button type="submit">add to era</button></form></details>`;
   }
@@ -3209,6 +3251,7 @@
     if(archiveEnrichment.eraNotesAvailable) payload.notes = cleanMultiline(fields.get('notes'),12000);
     payload.accent_color = safeHexColor(fields.get('accent_color'));
     payload.visibility = fields.get('visibility') === 'private' ? 'private' : 'public';
+    payload.banner_style = bannerStyleFromForm(form);
     if(payload.start_date && payload.end_date && payload.start_date > payload.end_date) return showAppNotice('The start date must come before the end date.','error');
     var banner = fields.get('banner');
     if(banner && banner.size) { var bannerError = validateAssetFile(banner,'image'); if(bannerError) return showAppNotice(bannerError,'error'); }

@@ -285,6 +285,18 @@
     }
   }
 
+  function bandlabOriginalMetadata(project,revision) {
+    function text(value) { return typeof value === 'string' ? cleanMultiline(value,12000) : ''; }
+    var people = [...(Array.isArray(project.collaborators) ? project.collaborators : []),...(Array.isArray(revision.collaborators) ? revision.collaborators : [])];
+    var seen = new Set();
+    var collaborators = people.map(person => {
+      if(typeof person === 'string') person = {displayName:person};
+      person = person || {};
+      return {name:cleanSingleLine(person.displayName || person.name || person.username,100),username:cleanSingleLine(person.username,100),id:cleanSourceToken(person.id || person.userId,180),url:safeExternalUrl(person.profileUrl || person.url),role:cleanSingleLine(person.role || person.contribution,100)};
+    }).filter(person => { var key = person.id || person.username || person.name; if(!key || seen.has(key)) return false; seen.add(key); return true; });
+    return {projectNotes:text(project.notes || project.description),revisionNotes:text(revision.notes || revision.description),coverUrl:safeExternalUrl(revision.coverUrl || project.coverUrl || project.artworkUrl),coverFilename:cleanSingleLine(revision.coverFilename || project.coverFilename,240),collaborators};
+  }
+
   function makeBandlabItem(project, revision, sourceEntry, manifestPath) {
     var projectTitle = cleanSingleLine(project.projectTitle || revision.projectTitle || sourceEntry.file.name.replace(/\.[^.]+$/,''),120) || 'untitled song';
     var manifestDirectory = normalizeSourcePath(manifestPath).split('/').slice(0,-1);
@@ -318,6 +330,7 @@
       assetDate:dateParts.date,
       assetTime:dateParts.time,
       metadata:{
+        originalBandlab:bandlabOriginalMetadata(project,revision),
         projectTitle,
         archiveTitle:projectTitle,
         sourceFolder,
@@ -467,6 +480,13 @@
         var validation = validateAssetFile(sourceEntry.file,'audio');
         if(validation) { warnings.push(validation); continue; }
         var item = makeBandlabItem(manifest,revision,sourceEntry,manifestEntry.path);
+        var original = item.metadata.originalBandlab;
+        if(original.coverFilename) {
+          var coverEntry = findSourceSibling(fileMap,directory,original.coverFilename);
+          if(coverEntry && !validateAssetFile(coverEntry.file,'image')) item.originalCoverFile = coverEntry.file;
+          else warnings.push(`${item.projectTitle}: original artwork file missing or invalid`);
+        }
+        item.metadataSyncNeeded = Boolean(original.projectNotes || original.revisionNotes || original.collaborators.length || original.coverUrl || item.originalCoverFile);
         if(analysisSidecar) {
           item.analysis = analysisSidecar.byId.get(item.revisionId) || (item.sha256 ? analysisSidecar.byHash.get(item.sha256) : null) || null;
           item.analysisSidecar = analysisSidecar.path;
@@ -572,7 +592,7 @@
       else bandlabScanState.selectedProjects.delete(this.getAttribute('data-bandlab-project'));
       renderBandlabPlan();
     }));
-    var selectedActionable = bandlabScanState.entries.filter(item => item.status !== 'conflict' && bandlabScanState.selectedProjects.has(item.projectSelectionKey) && (item.status !== 'unchanged' || item.analysisSyncNeeded));
+    var selectedActionable = bandlabScanState.entries.filter(item => item.status !== 'conflict' && bandlabScanState.selectedProjects.has(item.projectSelectionKey) && (item.status !== 'unchanged' || item.analysisSyncNeeded || item.metadataSyncNeeded));
     var sync = document.getElementById('bandlabSyncBtn');
     if(sync) {
       sync.disabled = bandlabSyncRunning || !selectedActionable.length;
@@ -780,7 +800,16 @@
       storage_path:storagePath
     };
     try {
-      var projectCover = await bandlabCoverForProject(item.projectId || item.projectSelectionKey);
+      var originalCover = item.metadata.originalBandlab || {};
+      var projectCover = originalCover.coverUrl ? {coverUrl:originalCover.coverUrl,title:item.projectTitle} : await bandlabCoverForProject(item.projectId || item.projectSelectionKey);
+      if(item.originalCoverFile) {
+        var coverFile = item.originalCoverFile;
+        var originalPath = `bandlab-covers/${projectToken}/${Date.now()}-${cleanSourceToken(coverFile.name,140)}`;
+        var coverUpload = await supabaseClient.storage.from(STORAGE_BUCKET).upload(originalPath,coverFile,{contentType:coverFile.type});
+        if(coverUpload.error) throw coverUpload.error;
+        Object.assign(sourceFields,{cover_storage_path:originalPath,cover_url:''});
+        projectCover = null;
+      }
       if(projectCover) Object.assign(sourceFields,await resolveBandlabCoverFields(projectCover));
     } catch(error) { console.warn('BandLab project cover could not attach',item.projectTitle,error); }
     var batch = bandlabDestinationForItem(item);
@@ -791,7 +820,7 @@
       mood_color:'#ffffff',
       cover_url:sourceFields.cover_url || '',
       cover_storage_path:sourceFields.cover_storage_path || '',
-      notes:'',
+      notes:[item.metadata.originalBandlab?.projectNotes,item.metadata.originalBandlab?.revisionNotes].filter(Boolean).join('\n\n'),
       synced_lyrics:'',
       spotify_url:'',
       apple_url:'',
@@ -801,8 +830,8 @@
       project_key:item.projectKey,
       world_title:item.projectTitle,
       asset_role:'version',
-      credits:item.metadata.revisionAuthor ? [{ role:'revision author', name:item.metadata.revisionAuthor }] : [],
-      world_summary:`BandLab project preserved from its verified revision history. ${item.metadata.backupFormat || ''}`.trim(),
+      credits:[...(item.metadata.originalBandlab?.collaborators || []).map(person => ({role:person.role || 'collaborator',name:person.name || person.username})),...(item.metadata.revisionAuthor ? [{role:'revision author',name:item.metadata.revisionAuthor}] : [])],
+      world_summary:item.metadata.originalBandlab?.projectNotes || '',
       object_style:'tape',
       sort_order:bandlabSortOrder(item)
     });
@@ -833,6 +862,7 @@
     if(analysisOnly && assetId && !item.existingRow?.getAttribute('data-source-revision-id')) {
       await saveBandlabProvenance(assetId,item,new Date().toISOString());
     }
+    if(!analysisOnly && assetId && item.metadataSyncNeeded && !mediaSaved) await saveBandlabProvenance(assetId,item,new Date().toISOString());
     var analysisSaved = typeof saveBandlabAnalysisSuggestions === 'function' ? await saveBandlabAnalysisSuggestions(assetId,item) : 0;
     return { record,mediaSaved,analysisSaved };
   }
