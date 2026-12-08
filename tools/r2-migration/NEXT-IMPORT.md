@@ -1,5 +1,27 @@
 # Next BandLab import
 
+## One-run browser backup
+
+On Windows, run `run-bandlab-backup.cmd` from this directory. Its own Edge
+window asks you to sign into BandLab once. It scans Library project cards,
+opens each project's version history, and saves BandLab's **Highest 320 kbps
+MP3** for every visible revision in `bandlab downloading/BandLab Backup New`.
+The same folder and browser profile are reused, so interrupted runs resume.
+The program saves the project description, visible version Lyrics/Notes,
+collaborators, and original project cover if BandLab has one. The per-project
+`backup-report.json` identifies failed revisions or unavailable source fields.
+
+Start with a single-project trial using
+`run-bandlab-backup.cmd --limit 1`, then run without `--limit` for the full
+library. A metadata-only inventory is available via `--metadata-only`.
+Keep the new backup and its browser profile private; neither belongs on GitHub.
+This exports to local files only. Review the report and R2 dry run before
+uploading anything to R2 or importing into the archive.
+
+BandLab changes its website from time to time. If a button or page changes,
+the program records a failure and keeps already downloaded revisions. The
+first run has not yet been validated against a live signed-in Edge profile.
+
 ## Export requirements
 
 - MP3 audio for every available revision. Preserve the downloaded MP3 without
