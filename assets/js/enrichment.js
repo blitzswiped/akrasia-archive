@@ -251,7 +251,7 @@
 
   async function hydrateEraSignedCovers(eras) {
     if(!supabaseClient || !Array.isArray(eras)) return;
-    var paths = Array.from(new Set(eras.map(era => era.cover_storage_path).filter(Boolean)));
+    var paths = Array.from(new Set(eras.flatMap(era => [era.cover_storage_path,era.banner_storage_path]).filter(Boolean)));
     if(!paths.length) return;
     var result = await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrls(paths,21600);
     if(result.error || !Array.isArray(result.data)) return;
@@ -259,6 +259,7 @@
     eras.forEach(era => {
       if(era.cover_storage_path && signed.has(era.cover_storage_path)) era.resolved_cover_url = signed.get(era.cover_storage_path);
       else era.resolved_cover_url = safeExternalUrl(era.cover_url || '');
+      era.resolved_banner_url = signed.get(era.banner_storage_path) || safeExternalUrl(era.banner_url || '');
     });
   }
 
@@ -3161,6 +3162,7 @@
     body.innerHTML = `<article class="era-feature" data-era="${escapeAttr(id)}" style="--ink:${escapeAttr(eraPalette(era))}">
       <nav class="era-breadcrumb" aria-label="era navigation"><button onclick="renderCreativeErasWorlds()">← all eras</button>${parent ? `<button data-era="${escapeAttr(parent.id)}" onclick="openCreativeEraWorld(this.dataset.era)">← ${escapeHtml(parent.name)}</button>` : ''}</nav>
       ${isAdmin ? inlineEraEditorHtml(era) : ""}
+      ${(era.resolved_banner_url || safeExternalUrl(era.banner_url || '')) ? `<div class="era-banner"><img src="${escapeAttr(era.resolved_banner_url || safeExternalUrl(era.banner_url))}" alt="${escapeAttr(era.name)} banner"></div>` : ''}
       <header class="era-spread"><div class="era-lede"><time>${escapeHtml(eraDateCaption(era))}</time><h1 tabindex="-1">${escapeHtml(era.name)}</h1>${era.description ? `<p>${escapeHtml(era.description)}</p>` : ''}${first ? `<button class="era-listen" data-track="${escapeAttr(worldRowKey(first))}" onclick="openWorldAsset(this.dataset.track)">▶ &nbsp; play the first recording</button>` : ''}</div>${eraPoster(era,rows)}</header>
       ${era.notes && era.notes !== era.description ? `<section class="era-manuscript"><h2>from the notebook</h2><p>${escapeHtml(era.notes)}</p></section>` : ''}
       ${tracks ? `<section class="era-side"><h2>songs from this period</h2><div class="era-tracks">${tracks}</div></section>` : ''}
@@ -3182,7 +3184,7 @@
       ${archiveEnrichment.eraNotesAvailable ? `<label class="inline-wide">notes<textarea name="notes" rows="6">${escapeHtml(era.notes || '')}</textarea></label>` : ''}
       <label>start<input name="start" type="date" value="${escapeAttr(era.start_date || '')}"></label><label>end<input name="end" type="date" value="${escapeAttr(era.end_date || '')}"></label>
       <label>visibility<select name="visibility">${['public','private'].map(value => `<option${value === era.visibility ? ' selected' : ''}>${value}</option>`).join('')}</select></label>
-      <label>cover image<input name="cover" type="file" accept="image/*"></label><label>remove cover<input type="checkbox" name="remove_cover"></label>
+      <label>cover artwork · images or GIFs<input name="cover" type="file" accept="image/*,.gif"></label><label>wide banner · images or GIFs<input name="banner" type="file" accept="image/*,.gif"></label><label>remove banner<input type="checkbox" name="remove_banner"></label><label>remove cover<input type="checkbox" name="remove_cover"></label>
       <div class="inline-save inline-wide"><button type="submit">save era</button><span role="status"></span></div></form>
       <form class="era-add-song" onsubmit="addSongFromEra(event,this)" data-era="${escapeAttr(id)}"><label>add a song<select name="song">${worldGroups().filter(group => group.audio.length).map(group => `<option value="${escapeAttr(group.key)}">${escapeHtml(group.title)}</option>`).join('')}</select></label><button type="submit">add to era</button></form></details>`;
   }
@@ -3208,6 +3210,8 @@
     payload.accent_color = safeHexColor(fields.get('accent_color'));
     payload.visibility = fields.get('visibility') === 'private' ? 'private' : 'public';
     if(payload.start_date && payload.end_date && payload.start_date > payload.end_date) return showAppNotice('The start date must come before the end date.','error');
+    var banner = fields.get('banner');
+    if(banner && banner.size) { var bannerError = validateAssetFile(banner,'image'); if(bannerError) return showAppNotice(bannerError,'error'); }
     var file = fields.get('cover');
     if(file && file.size) { var validation = validateAssetFile(file,'image'); if(validation) return showAppNotice(validation,'error'); }
     var button = form.querySelector('button[type=submit]');
@@ -3220,6 +3224,14 @@
       var upload = await supabaseClient.storage.from(STORAGE_BUCKET).upload(path,file,{contentType:file.type});
       if(upload.error) throw upload.error;
       payload.cover_storage_path = path; payload.cover_url = '';
+    }
+    if(fields.get('remove_banner')) { payload.banner_storage_path = ''; payload.banner_url = ''; }
+    else if(banner && banner.size) {
+      var bannerExt = String(banner.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+      var bannerPath = `era-banners/${id}-${Date.now()}.${bannerExt}`;
+      var bannerUpload = await supabaseClient.storage.from(STORAGE_BUCKET).upload(bannerPath,banner,{contentType:banner.type});
+      if(bannerUpload.error) throw bannerUpload.error;
+      payload.banner_storage_path = bannerPath; payload.banner_url = '';
     }
     var result = await supabaseClient.from('archive_eras').update(payload).eq('id',id).select('id').single();
     if(result.error) throw result.error;

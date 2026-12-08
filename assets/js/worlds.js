@@ -548,7 +548,7 @@
     var lead = group.audio[group.audio.length - 1] || group.rows[0];
     var fallback = `<div class="song-world-art-fallback"><span>${escapeHtml(group.title.slice(0,2).toLowerCase())}</span><small>akrasia / archive</small></div>`;
     var art = group.cover ? `${fallback}<img src="${escapeAttr(group.cover)}" alt="${escapeAttr(group.title)} cover" onerror="this.style.display='none'">` : fallback;
-    var coverPicker = isAdmin ? `<label class="world-cover-picker">change cover<input type="file" accept="image/*" onchange="updateWorldCover(this,decodeURIComponent('${encodeURIComponent(group.key)}'))"></label>` : '';
+    var coverPicker = isAdmin ? `<label class="world-cover-picker">upload artwork / GIF<input type="file" accept="image/*,.gif" onchange="updateWorldCover(this,decodeURIComponent('${encodeURIComponent(group.key)}'))"></label>` : '';
     var accentPicker = isAdmin ? `<label class="world-accent-picker"><span>song accent</span><input type="color" value="${escapeAttr(group.moodColor)}" aria-label="song accent" title="Set one accent for every version in this Song World" onchange="updateWorldAccent(this,decodeURIComponent('${encodeURIComponent(group.key)}'))"></label>` : '';
     var tabs = [
       ['overview','story',1],
