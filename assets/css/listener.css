@@ -301,3 +301,15 @@ html[data-intro-unavailable] :is(#archiveIntro,.settings-group:has(button[onclic
   #worldsViewport .era-feature .era-spread>.era-poster{border-radius:18px;min-height:220px}
   #worldsViewport .era-feature .era-lede h1{font-size:clamp(34px,9vw,58px);letter-spacing:-.04em;overflow-wrap:break-word}
 }
+.record-room .record-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px;background:#171715;border:1px solid #44443e;border-radius:18px;margin:20px 0;position:relative;isolation:isolate}
+.record-room .record-tabs::-webkit-scrollbar{display:none}
+.record-room .record-tabs button{flex:1 0 auto;min-height:44px;padding:12px 18px;border:0;border-radius:12px;background:transparent;color:#c4c4bc;font:600 15px/1.2 Inter,Arial,sans-serif;white-space:nowrap;cursor:pointer}
+.record-room .record-tabs button.active{background:#eeeDE7;color:#141412;box-shadow:0 2px 8px #0004}
+.record-room .record-tabs button:focus-visible{outline:2px solid var(--song-accent,#fff);outline-offset:2px}
+@media(max-width:760px){
+  #playerBar.active{z-index:1000!important;position:fixed!important;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;box-shadow:0 -12px 36px #0009}
+  #worldsViewport .worlds-body{padding-bottom:calc(160px + env(safe-area-inset-bottom))!important}
+  .record-room .record-tabs{gap:4px;padding:6px;border-radius:16px;max-width:100%;box-sizing:border-box}
+  .record-room .record-tabs button{padding:12px 16px;font-size:14px}
+  .record-room .record-sections{min-width:0}
+}
