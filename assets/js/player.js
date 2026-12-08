@@ -240,10 +240,21 @@
       var result = await supabaseClient.from('archive_assets').update(payload).eq('id',row.dataset.id).select('id').single();
       if(result.error) throw result.error;
       Object.entries({title:payload.title,ver:payload.version,notes:payload.notes,lyrics:lyrics,spotify:payload.spotify_url,apple:payload.apple_url,youtube:payload.youtube_url,soundcloud:payload.soundcloud_url}).forEach(([key,value]) => row.setAttribute('data-' + key,value || ''));
-      renderMeta(row);
-      updateNowPlayingDetails(row,row.dataset.type || 'audio');
-      document.getElementById('pbTitle').textContent = payload.title;
-      document.getElementById('fsTitle').textContent = payload.title;
+      var activeRow = activeMediaType === 'audio' ? audioQueue[queueIndex] : activeVisualRow;
+      if(activeRow && canonicalRow(activeRow) === row) {
+        renderMeta(row);
+        updateNowPlayingDetails(row,row.dataset.type || 'audio');
+        document.getElementById('pbTitle').textContent = payload.title;
+        document.getElementById('fsTitle').textContent = payload.title;
+      }
+      status.textContent = 'saved';
+      if(form.closest('.record-room')) {
+        var room = form.closest('.record-room');
+        var heading = room.querySelector('.world-title-heading h2');
+        if(heading) heading.textContent = payload.title;
+        var group = worldGroups().find(group => group.rows.some(item => canonicalRow(item) === row));
+        if(group) room.querySelector('.record-panel').innerHTML = worldTabContent(group,activeWorldTab,group.audio.at(-1) || group.rows[0]);
+      }
       showAppNotice('Recording saved.');
     } catch(error) { status.textContent = error.message || 'Could not save. Your edits are still here.'; }
     finally { button.disabled = false; }
