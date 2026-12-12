@@ -2,18 +2,19 @@ import {S,db,checked,save,resetPreview,requireAdmin,load,upload,RELEASE,row,titl
 import {$,$$,esc,btn,ib,icon,dialog,link,close,refresh,toast,go,blank,playable,option,head,tracks} from './ui.js';
 import {P,start,stop,media,commands} from './player.js';
 import {editEra,editItem,proof,confirmChange,remove,markLine,addLinks,eraChoices,form,field,pick,slug} from './editor.js';
+import {hostSet} from './live.js';
 import {importer,prepareImport,importTools} from './import.js';
 const sections={library:'collection',eras:'eras',shows:'live',import:'import',review:'review',settings:'settings'};
 let filter='',selected=new Set();
 window.addEventListener('identityclear',()=>{filter='';selected.clear()});
 const action=(v,text,id='')=>btn(v,text,id,'text');
 function library(){
- return `<div class="workspaceBar"><input type="search" id="find" aria-label="Find an entry" placeholder="Title, folder, date or credit" value="${esc(filter)}">${action('selectBatch','select results')}${action('bulk','organize selection')}${action('folder','new folder')}</div><p id="count"></p><div id="shelf"></div>`
+ return `<div class="workspaceBar"><input type="search" id="find" aria-label="Find an entry" placeholder="Title, folder, date or credit" value="${esc(filter)}">${action('selectBatch','select results')}${action('bulk','organize selection')}${action('folder','new folder')}${action('tags','manage tags')}</div><p id="count"></p><div id="shelf"></div>`
 }
 const filtered=()=>S.rows.filter(x=>x._search.includes(filter.toLowerCase()));
 function list(){
  const rows=filtered();
- $('#shelf').innerHTML=rows.map(r=>`<div class="workrow"><input name="select" aria-label="Select ${esc(title(r))}" type="checkbox" value="${esc(r.id)}" ${selected.has(r.id)?'checked':''}><a href="#item/${esc(r.id)}">${esc(title(r))}<small>${esc(r.batch)} / ${esc(r.type==='audio'?r.version:r.type)}</small></a>${ib('edit','Edit '+title(r),r.id)}${ib('more','Options for '+title(r),r.id)}</div>`).join('')||blank('No matching entries.');
+ $('#shelf').innerHTML=rows.map(r=>`<div class="workrow"><input name="select" aria-label="Select ${esc(title(r))}" type="checkbox" value="${esc(r.id)}" ${selected.has(r.id)?'checked':''}><a href="#item/${esc(r.id)}">${esc(title(r))}<small>${esc(r.batch&&r.batch!=='__root__'?r.batch:'archive')} / ${esc(r.type==='audio'?r.version:r.type)}</small></a>${ib('edit','Edit '+title(r),r.id)}${ib('more','Options for '+title(r),r.id)}</div>`).join('')||blank('No matching entries.');
  count()
 }
 function count(){$('#count').textContent=filtered().length+' entries · '+selected.size+' selected'}
@@ -30,15 +31,38 @@ function eraList(){
 function shows(){
  return `<h2>live desk</h2><p>Prepare an ordered set of archive recordings. Private rehearsals stay separate.</p>
  <div class="actions">${btn('show','schedule a show','','primary')}${action('create','add performance','live')}${action('announce','announcement')}${action('broadcast',S.room.is_live?'update broadcast':'start broadcast')}${S.room.is_live?action('endShow','end broadcast'):''}</div>
- ${S.premieres.map(s=>`<div class="credit"><div>${esc(s.title)}<br><small>${esc(s.status)}</small></div><div>${action('show','edit',s.id)}${action('rehearse','rehearse',s.id)}</div></div>`).join('')}
+ ${S.premieres.map(s=>`<div class="credit"><div>${esc(s.title)}<br><small>${esc(s.status)}</small></div><div>${action('show','edit',s.id)}${action('rehearse','rehearse',s.id)}${action('runShow','start show',s.id)}</div></div>`).join('')}
  ${head('private rehearsal')}${action('private','upload private recording')}${S.private.map(r=>`<div class="credit">${esc(r.title)}<div>${action('audition','play / pause',r.id)}${action('private','edit',r.id)}${action('removePrivate','remove',r.id)}</div></div>`).join('')}
  ${head('audience')}${link('live','open room ↗')}${S.bans.map(r=>`<div class="credit">${esc(r.username)}${action('unban','restore chat',r.user_token)}</div>`).join('')}${S.announcements.map(r=>`<div class="credit">${esc(r.message)}${action('pin',r.is_pinned?'unpin':'pin',r.id)}</div>`).join('')}`
+}
+function tags(){
+ dialog('tags',`<div class="menu">${action('tag','new tag')}${S.tags.map(t=>action('tag',t.name+' · '+t.category,t.id)).join('')}</div>`)
+}
+function tag(id){
+ const existing=S.tags.find(t=>t.id===id)||{},aliases=S.aliases.filter(a=>a.tag_id===id);
+ const categories='mood vibe genre subgenre lyrical-theme production-style vocal-style instrumentation listening-situation time-of-day weather-season energy narrative-tone completion-state release-state'.split(' ');
+ form('tag details',field('name','Name',existing.name,'text','required maxlength="80"')+pick('category','Category',categories,existing.category)+
+ pick('visibility','Visibility',['private','public','hidden'],existing.visibility)+field('description','Description',existing.description,'area')+
+ (S.cap.aliases?field('aliases','Search aliases, separated by commas',aliases.map(a=>a.alias).join(', ')):''),async d=>{
+  const key=id||crypto.randomUUID(),name=d.name.trim(),token=existing.slug||slug(name);
+  if(S.tags.some(t=>t.slug===token&&t.id!==key))throw Error('A tag with this name already exists.');
+  const add=[],keep=new Set();
+  for(const alias of (d.aliases||'').split(',').map(x=>x.trim()).filter(Boolean)){
+   const alias_slug=slug(alias);if(keep.has(alias_slug))continue;keep.add(alias_slug);
+   if(S.aliases.some(a=>a.alias_slug===alias_slug&&a.tag_id!==key))throw Error('That alias is assigned to another tag.');
+   if(!aliases.some(a=>a.alias_slug===alias_slug))add.push({alias_slug,alias,tag_id:key})
+  }
+  await save('tags',{id:key,name,slug:token,category:d.category,visibility:d.visibility,description:d.description},id?'update':'insert');
+  const remove=aliases.filter(a=>!keep.has(a.alias_slug));
+  if(add.length)await save('aliases',add,'insert');
+  if(remove.length)await save('aliases',remove,'delete')
+ })
 }
 function settings(){
  return `<h2>connection</h2><p>${RELEASE?'Archive writes enabled.':'Edits are stored on this browser for this account. Clearing site data removes them.'}</p>
  ${S.errors.length?`<p role="alert">Unavailable collections · ${esc(S.errors.join(', '))}</p>`:''}
  ${['rows','eras','banner','attachment','sources','reviews','private'].map(k=>`<div class="credit">${k}<small>${S.cap[k]?'available':'unavailable'}</small></div>`).join('')}
- ${action('password','change password')}${action('logout','sign out')}${RELEASE?'':action('discard','discard staged edits')}`
+ ${RELEASE?action('password','change password'):''}${action('logout','sign out')}${RELEASE?'':action('discard','discard staged edits')}`
 }
 function reviews(){
  const list=S.reviews.filter(x=>!['accepted','rejected'].includes(x.status));
@@ -59,6 +83,7 @@ function organize(){
 }
 function queueEditor(id){
  const s=S.premieres.find(s=>s.id===id)||{},keys=(s.queue||[]).map(x=>x.key);
+ if(s.queue?.some(x=>x.source==='private'||!playable(row(x.key))||row(x.key)._private))throw Error('This legacy show contains a private or unavailable item. Its set list is preserved.');
  const at=s.starts_at?new Date(s.starts_at):new Date(Date.now()+3600000);
  const f=form('show details',field('title','Title',s.title,'text','required')+field('starts','Start in your time zone',new Date(+at-at.getTimezoneOffset()*60000).toISOString().slice(0,16),'datetime-local','required')+pick('status','Schedule',['scheduled','live','ended','cancelled'],s.status)+pick('entry','Add to set',S.rows.filter(playable).map(r=>[r.id,title(r)+' · '+r.version]))+'<button type="button" id="enqueue">add recording</button><div id="setlist"></div>',async d=>{
   if(!keys.length||keys.some(k=>!row(k)||row(k)._private)||keys.length>200)throw Error('Choose 1–200 available public recordings.');
@@ -84,7 +109,7 @@ function review(key){
    payload.syncedText=d.lyrics;args={p_synced_text:d.lyrics,p_replace_existing:!!d.replace};
    if(status==='accepted'&&(!d.lyrics.trim()||r.synced_lyrics&&!d.replace))throw Error('Check the lyrics and confirm replacement.')
   }else if(x.kind==='tags'){
-   payload.items=d.tags.split(',').map(t=>t.trim()).filter(Boolean).map(name=>({...items.find(t=>t.name===name),name,category:items.find(t=>t.name===name)?.category||'style'}));args={p_tags:payload.items}
+   payload.items=d.tags.split(',').map(t=>t.trim()).filter(Boolean).map(name=>({...items.find(t=>t.name===name),name,category:items.find(t=>t.name===name)?.category||'vibe'}));args={p_tags:payload.items}
   }else if(x.kind==='era'){payload.era_id=d.era;args={p_era_id:d.era,p_relationship:d.rel}}
   else{for(const k in p)if('meta_'+k in d)payload[k]=typeof p[k]==='number'?+d['meta_'+k]:d['meta_'+k];args={p_values:payload}}
   if(status==='accepted'&&x.status==='stale')throw Error('This analysis is stale. Recheck the source first.');
@@ -105,7 +130,7 @@ function review(key){
  })
 }
 export const tools={
- ...importTools,proof,markLine,edit:id=>editItem(id),create:type=>editItem('',type),revision:id=>editItem('','audio',row(id)),newEra:()=>editEra(''),editEra,
+ ...importTools,tags,tag,proof,markLine,edit:id=>editItem(id),create:type=>editItem('',type),revision:id=>editItem('','audio',row(id)),newEra:()=>editEra(''),editEra,
  newEntry(){dialog('create',`<div class="menu">${[['audio','recording'],['text','note'],['image','photograph'],['live','performance'],['video','film']].map(([t,label])=>action('create',label,t)).join('')}${action('newEra','era')}${link('studio/import','BandLab import')}</div>`)},
  remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
  discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),
@@ -125,10 +150,25 @@ export const tools={
   const r=row(P.id);if(!r||r._private)throw Error('Play a public recording first.');
   confirmChange('broadcast current recording','Share the current position of “'+title(r)+'” with the room? Use update after changing tracks.',async()=>{
    if(P.id!==r.id)throw Error('The track changed. Try again.');
-   await save('shows',{room_id:'main',is_live:true,asset_key:r.id,title:title(r),type:r.type,position:media.currentTime,playing:!media.paused,updated_at:new Date().toISOString()});return 'live'
+   hostSet();await save('shows',{room_id:'main',is_live:true,asset_key:r.id,title:title(r),type:r.type,position:media.currentTime,playing:!media.paused,updated_at:new Date().toISOString()});return 'live'
   },'broadcast')
  },
- endShow:()=>confirmChange('end broadcast','Stop the public broadcast?',()=>save('shows',{room_id:'main',is_live:false,playing:false,updated_at:new Date().toISOString()})),
+ runShow(id){
+  const s=S.premieres.find(s=>s.id===id),keys=s.queue.map(x=>x.key);
+  if(!keys.length||s.queue.some(x=>x.source==='private'||!playable(row(x.key))||row(x.key)._private))throw Error('This set needs public recordings.');
+  confirmChange('begin show','Begin “'+s.title+'” with '+keys.length+' public recordings?',async()=>{
+   const r=row(keys[0]);await start(r,keys);
+   if(P.error||P.id!==r.id||media.paused)throw Error('Check playback before broadcasting.');
+   const now=new Date().toISOString();
+   await save('shows',{room_id:'main',is_live:true,asset_key:r.id,type:r.type,title:title(r),live_notes:s.title,position:media.currentTime,playing:true,queue:s.queue,queue_index:0,queue_length:keys.length,updated_at:now});
+   hostSet(keys);await save('premieres',{id,status:'live'},'update');return 'live'
+  },'begin show')
+ },
+ endShow:()=>confirmChange('end broadcast','Stop the public broadcast?',async()=>{
+  hostSet();await save('shows',{room_id:'main',is_live:false,playing:false,updated_at:new Date().toISOString()});
+  const active=S.premieres.find(x=>x.status==='live'&&x.title===S.room.live_notes);
+  if(active)await save('premieres',{id:active.id,status:'ended'},'update')
+ }),
  announce:()=>form('announcement',field('message','Room message','','text','required'),d=>save('announcements',{id:crypto.randomUUID(),message:d.message,is_pinned:true},'insert')),
  pin:id=>save('announcements',{id,is_pinned:!S.announcements.find(a=>a.id===id).is_pinned},'update').then(refresh),
  unban:user_token=>save('bans',{user_token},'delete').then(refresh)

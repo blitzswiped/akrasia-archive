@@ -17,10 +17,10 @@ function menu(){
  dialog('archive',`<div class="menu">${[['home','home'],...links,['history','recently played'],['updates','archive log'],['studio',S.admin?'studio':'sign in']].map(([k,v])=>link(k,v)).join('')}${btn('settings','settings')}${S.user?btn('logout','sign out'):''}</div>`)
 }
 function settings(){
- dialog('listening',`<div class="form">${[['autoplay','Play the next recording'],['still','Reduce motion']].map(([k,t])=>`<label class="check"><input type="checkbox" data-pref="${k}" ${prefs(k)?'checked':''}>${t}</label>`).join('')}${btn('historyClear','Clear listening history','','text')}${S.user?btn('logout','Sign out','','text'):link('studio','Studio sign in →')}</div>`)
+ dialog('listening',`<div class="form">${[['autoplay','Play the next recording'],['still','Reduce motion']].map(([k,t])=>`<label class="check"><input type="checkbox" data-pref="${k}" ${(k==='autoplay'?prefs(k)!==false:prefs(k))?'checked':''}>${t}</label>`).join('')}${btn('historyClear','Clear listening history','','text')}${S.user?btn('logout','Sign out','','text'):link('studio','Studio sign in →')}</div>`)
 }
 function auth(recover){
- return `<section class="auth"><h1>${recover?'new password':'studio'}</h1><p>${recover?'Choose a new password for the signed-in account.':'Sign in with your archive administrator account.'}</p><form class="form" id="auth">${recover?'':'<label>Email<input autocomplete="email" type="email" name="email" required></label>'}<label>Password<input type="password" name="password" minlength="8" autocomplete="${recover?'new-password':'current-password'}" required></label><button class="primary">${recover?'change password':'sign in'}</button>${recover?'':btn('reset','Forgot password?','','text')}<p id="authError" role="alert"></p></form></section>`
+ return `<section class="auth"><h1>${recover?'new password':'studio'}</h1><p>${recover?'Choose a new password for the signed-in account.':'Sign in with your archive administrator account.'}</p><form class="form" id="auth">${recover?'':'<label>Email<input autocomplete="email" type="email" name="email" required></label>'}<label>Password<input type="password" name="password" minlength="8" autocomplete="${recover?'new-password':'current-password'}" required></label><button class="primary">${recover?'change password':'sign in'}</button>${recover||!RELEASE?'':btn('reset','Forgot password?','','text')}<p id="authError" role="alert"></p></form></section>`
 }
 function draw(navigate=false){
  if(!S.ready)return;
@@ -34,7 +34,8 @@ function draw(navigate=false){
  document.body.classList.toggle('dark',['playing','live','gallery'].includes(k)||k==='item'&&(row(id)?.type==='image'||isLive(row(id))));
  if($('#transport').parentNode!==document.body)document.body.append($('#transport'));
  let html;
- if(k==='songs')html=catalog(...(id?['','songs','tag/'+id]:savedSearch));
+ if(k==='password'&&!RELEASE)html=blank('Account changes are disabled in this preview.',link('studio','return to studio'));
+ else if(k==='songs')html=catalog(...(id?['','songs','tag/'+id]:savedSearch));
  else if(k==='playing')html=expanded(id);
  else if(k==='studio'||k==='password')html=k==='studio'&&S.admin?studio(id):auth(k==='password');
  else if(k==='live')html=live();
@@ -72,7 +73,7 @@ const actions={
  },
  async logout(){stop();checked(await db.auth.signOut());go('home')},
  async reset(){
-  const email=$('[name=email]');if(!email.reportValidity())return;
+  if(!RELEASE)throw Error('Account changes disabled in preview.');const email=$('[name=email]');if(!email.reportValidity())return;
   checked(await db.auth.resetPasswordForEmail(email.value,{redirectTo:location.origin+'/?recover=1'}));toast('Check your email for a recovery link.')
  },
  retry(){if(!window.supabase)return location.reload();return boot()}
@@ -103,7 +104,7 @@ document.addEventListener('submit',async e=>{
   if(fields.email){
    checked(await db.auth.signInWithPassword(fields));await boot();
    if(!S.admin)throw Error('This account does not have studio access.')
-  }else{checked(await db.auth.updateUser(fields));go('studio')}
+  }else{if(!RELEASE)throw Error('Account changes disabled in preview.');checked(await db.auth.updateUser(fields));go('studio')}
  }catch(err){const out=$('#authError');if(out)out.textContent=err.message;else fail(err)}
  finally{b.disabled=false}
 });

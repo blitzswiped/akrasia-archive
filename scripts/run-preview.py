@@ -16,6 +16,8 @@ def build_demo():
  (sample/'index.html').write_text(page,'utf8')
  fake=(root/'qa/fake.js').read_text('utf8').replace("'https://fixture.test/'+id","""location.origin+'/'+(id.startsWith('photo')?id+'.svg':['one','two'].includes(id)?id+'.wav':'three.wav')""")
  (sample/'fixture.js').write_text(fake,'utf8')
+ store=(sample/'store.js').read_text('utf8')
+ (sample/'store.js').write_text(store.replace('export const safe=url=>',"""export const safe=url=>String(url).startsWith(location.origin+'/')||"""),'utf8')
  for j,name in enumerate(['photo','photo2']):
   (sample/(name+'.svg')).write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="700"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#15213C"/><stop offset="1" stop-color="{'#fc8b51' if j else '#c3bac4'}"/></linearGradient></defs><path fill="url(#a)" d="M0 0H1100V700H0Z"/><circle cx="{370+310*j}" cy="390" r="84" fill="#ffedbf"/><path fill="#252833" d="M0 460L500 422 1100 539V700H0Z"/><path fill="#181922" d="M0 540L800 462 1100 504V700H0Z"/><path stroke="#101115" stroke-width="8" fill="none" d="M0 240Q320 320 800 218L1100 260M799 170V700M750 208H850"/></svg>""")
  for j,name in enumerate(['one','two','three']):

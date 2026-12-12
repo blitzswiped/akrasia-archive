@@ -22,7 +22,10 @@ export async function start(r,queue,at=0,paused=false){
   if(token!==P.ticket)return;
   if(!url)throw Error('No recording attached.');
   media.src=url;
-  if(at>0)media.currentTime=at;
+  if(at>0){
+   const seek=()=>{if(token===P.ticket)media.currentTime=Number.isFinite(media.duration)&&at>=media.duration?0:at};
+   if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true})
+  }
   if(!paused)await media.play();
   if(token!==P.ticket)return;
   P.pending=false;
@@ -44,13 +47,13 @@ function render(){
 }
 function step(n,auto=false){
  const pos=P.queue.indexOf(P.id)+n;
- if(auto&&(pos>=P.queue.length||!prefs('autoplay'))){sync();return}
+ if(auto&&(pos>=P.queue.length||prefs('autoplay')===false)){sync();return}
  if(!auto&&n<0&&media.currentTime>4){media.currentTime=0;return}
  const r=row(P.queue[(pos+P.queue.length)%P.queue.length]);
  if(r)return start(r,P.queue)
 }
 export function sync(){
- const r=current(),deck=$('#deck'),full=location.hash.startsWith('#playing')&&!!r;
+ const r=current(),deck=$('#deck'),focus=deck.contains(document.activeElement)?document.activeElement.dataset.do:null,full=location.hash.startsWith('#playing')&&!!r;
  document.body.classList.toggle('docked',!!r&&!full);
  document.body.classList.toggle('listening',!!r&&!media.paused);
  deck.hidden=!r||full;$('#transport').hidden=!r||r.type!=='video'||!full;
@@ -59,7 +62,9 @@ export function sync(){
  const stage=$('#stage');
  if(!$('#transport').hidden&&stage)stage.append($('#transport'));
  else if($('#transport').parentElement!==document.body)document.body.append($('#transport'));
- $$('[data-do="toggle"]').forEach(el=>el.outerHTML=toggle());
+ $$('[data-do="toggle"]').forEach(el=>{el.innerHTML=icon(media.paused?'play':'pause');el.title=media.paused?'Play':'Pause';el.setAttribute('aria-label',el.title)});
+ if(focus&&!deck.hidden)$(`[data-do="${focus}"]`,deck)?.focus({preventScroll:true});
+ $$('[data-do="compare"]').forEach(el=>{el.setAttribute('aria-pressed',String(el.dataset.id===P.id));$('svg',el).outerHTML=icon(el.dataset.id===P.id&&!media.paused?'pause':'play',18)});
  $$('[data-do="play"]').forEach(el=>{
   const active=el.dataset.id===P.id&&!media.paused;
   if(el.dataset.active===String(active))return;
@@ -67,6 +72,7 @@ export function sync(){
   const glyph=el.querySelector(':scope > svg:not(.marker)');
   if(glyph)glyph.outerHTML=icon(active?'pause':'play',+glyph.getAttribute('width')||16);
   const name=title(row(el.dataset.id));el.setAttribute('aria-label',(active?'Pause ':'Play ')+name);
+  el.title=el.getAttribute('aria-label');
   if(el.querySelector('b'))el.querySelector('b').textContent=active?'pause':P.id===el.dataset.id?'resume':'start listening';
  });
  if($('#audioState'))$('#audioState').textContent=P.error||(P.pending?'loading…':'');
@@ -116,6 +122,10 @@ export function expanded(tab){
  </div></div></section>`
 }
 export const commands={
+ compare(id){
+  if(id===P.id)return commands.toggle();
+  const takes=group(row(id));return start(row(id),[takes.at(-1).id,takes[0].id],takes.includes(current())?media.currentTime:0)
+ },
  play(id){
   if(id===P.id)return commands.toggle();
   const ids=$$('[data-row]').map(x=>x.dataset.row);

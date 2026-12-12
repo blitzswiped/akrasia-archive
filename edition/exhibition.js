@@ -6,12 +6,18 @@ export const images=()=>S.rows.filter(r=>r.type==='image');
 const recent=rows=>rows.slice().sort((a,b)=>dateOf(b).localeCompare(dateOf(a)));
 export const songs=()=>S.songs.filter(r=>!isLive(r));
 const films=()=>S.rows.filter(r=>r.type==='video'&&!isLive(r));
-const range=e=>[e.start_date?.slice(0,4),e.end_date?.slice(0,4)].filter(Boolean).join(' — ')||'undated';
+const range=e=>[...new Set([e.start_date?.slice(0,4),e.end_date?.slice(0,4)].filter(Boolean))].join(' — ')||'undated';
 const number=(n,word)=>n+' '+word+(n===1?'':'s');
 const intro=(name,info='',extra='')=>`<div class="pageHead"><h1>${esc(name)}</h1><p>${esc(info)}</p>${extra}</div>`;
 const back=(hash,text)=>`<a class="back" href="#${hash}">${icon('back',17)} ${esc(text)}</a>`;
 const stamp=(label)=>`<small class="stamp">${esc(label)}</small>`;
 const cta=(r,text)=>r?btn('play','Play '+title(r),r.id,'primary',icon('play',15)+esc(text)):'';
+function firstAndLast(r){
+ if(!r||group(r).length<2)return '';
+ const takes=group(r),early=takes.at(-1),latest=takes[0];
+ const side=(item,label)=>btn('compare',label,item.id,'take',icon('play',18)+`<span>${label}<small>${esc(item.version)} / ${date(dateOf(item),true)}</small></span>`);
+ return `<section class="comparison"><div>${art(latest)}</div><div>${stamp('first and latest')}<h2>${esc(title(latest))}</h2><p>${takes.length} versions. Switch between these two at the same point in the song.</p><div>${side(early,'first take')}${side(latest,'latest take')}</div>${link('item/'+latest.id,'all versions ↗','text')}</div></section>`
+}
 function disc(r){
  return `<div class="display"><button type="button" class="case" data-do="${r?'play':'catalog'}" data-id="${esc(r?.id)}" aria-label="${r?'Listen to '+esc(title(r)):'Browse songs'}">
  <span class="hinge"></span><span class="tray"><span class="disc">
@@ -34,7 +40,7 @@ export function home(){
  <p>Angel’s music, from first takes to final mixes.<br>Hear how each song changed along the way.</p>
  <div class="actions">${r?btn('play','Play '+title(r),r.id,'primary',icon('play',16)+'<b>start listening</b>'):''}<a href="#eras">explore eras ${icon('arrow',18)}</a></div></div>
  ${disc(r)}</section>
- <section class="rotation">${head('in rotation','songs','all songs')}${tracks(list)}</section>
+ <section class="rotation">${head('in rotation','songs','all songs')}${tracks(list)}</section>${firstAndLast(list.find(x=>group(x).length>1))}
  ${S.eras.length?head('through the years','eras','all eras')+eraRows(S.eras.slice(0,3)):''}
  <div class="twin">${head('notebook','notes','read')}${head('photographs','gallery','view')}</div>`
 }

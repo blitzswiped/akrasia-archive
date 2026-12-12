@@ -1,7 +1,7 @@
 import {SUPABASE_URL,SUPABASE_ANON_KEY,RELEASE} from './config.js';
 export {RELEASE};
 export const S={rows:[],eras:[],links:[],tags:[],meta:[],joins:[],folders:[],sources:[],reviews:[],plays:[],changes:[],premieres:[],private:[],room:{},errors:[],ready:false,admin:false,cap:{},preview:[],user:''};
-const schema={rows:['archive_assets','id'],eras:['archive_eras','id'],links:['archive_asset_eras','asset_id,era_id'],tags:['archive_tags','id'],joins:['archive_asset_tags','asset_id,tag_id'],meta:['archive_audio_metadata','asset_id'],folders:['archive_folders','path'],sources:['archive_source_provenance','asset_id'],reviews:['archive_enrichment_suggestions','id'],plays:['play_counts','asset_key'],changes:['archive_changelog','id'],premieres:['live_premieres','id'],private:['private_live_items','id'],shows:['archive_live_state','room_id'],announcements:['live_announcements','id'],bans:['live_banned_tokens','user_token'],messages:['live_chat','id']};
+const schema={rows:['archive_assets','id'],eras:['archive_eras','id'],links:['archive_asset_eras','asset_id,era_id'],tags:['archive_tags','id'],aliases:['archive_tag_aliases','alias_slug'],joins:['archive_asset_tags','asset_id,tag_id'],meta:['archive_audio_metadata','asset_id'],folders:['archive_folders','path'],sources:['archive_source_provenance','asset_id'],reviews:['archive_enrichment_suggestions','id'],plays:['play_counts','asset_key'],changes:['archive_changelog','id'],premieres:['live_premieres','id'],private:['private_live_items','id'],shows:['archive_live_state','room_id'],announcements:['live_announcements','id'],bans:['live_banned_tokens','user_token'],messages:['live_chat','id']};
 export let db;
 export function checked(r){if(r.error)throw Error(r.error.message);return r.data}
 export const safe=url=>/^https:\/\/[^/\s]+\/|^blob:/.test(url||'')?url:'';
@@ -80,7 +80,7 @@ export async function load(){
 export const dateOf=r=>r?.asset_date||r?.created_at?.slice(0,10)||'';
 export const num=r=>Number(String(r?.version||'').match(/\d+/)?.[0]||0);
 export const title=r=>r?.world_title||r?.title||r?.filename||'untitled';
-export const isLive=r=>['audio','video'].includes(r?.type)&&(/(^|\/)(live|performances?)(\/|$)/i.test(r.batch)||/^live$/i.test(r.mood));
+export const isLive=r=>['audio','video'].includes(r?.type)&&(/(^|\/)(live|performances?)(\/|$)/i.test(r.batch)||/^live\//i.test(r.storage_path)||/^live$/i.test(r.mood)||r._tags?.some(t=>/^(live performance|live recording)$/i.test(t)));
 export const groupKey=r=>(isLive(r)?'live/':'')+(r.project_key||r.world_title||r.title?.replace(/\s+v\d+\s*$/i,'')||r.id).trim().toLowerCase();
 export const group=r=>S.groups.get(groupKey(r))||[r];
 export const row=id=>S.map?.get(id);
@@ -88,6 +88,11 @@ export function reindex(){
  S.map=new Map(S.rows.map(r=>[r.id,r]));
  if(S.admin)for(const r of S.private)S.map.set(r.id,{...r,_private:true,_eras:[],_tags:[]});S.groups=new Map();
  const names=new Map(S.tags.map(t=>[t.id,t.name]));
+ const synonyms=new Map();
+ for(const a of S.aliases){
+  const name=names.get(a.tag_id);if(!name)continue;
+  if(!synonyms.has(name))synonyms.set(name,[]);synonyms.get(name).push(a.alias)
+ }
  const joined=new Map();
  for(const a of S.joins){if(!joined.has(a.asset_id))joined.set(a.asset_id,[]);joined.get(a.asset_id).push(names.get(a.tag_id))}
  const eras=new Map(S.eras.map(e=>[e.id,e]));
@@ -98,7 +103,7 @@ export function reindex(){
  S.rows.sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||dateOf(b).localeCompare(dateOf(a)));
  for(const r of S.rows){
   r._eras=links.get(r.id)||[];r._tags=joined.get(r.id)||[];
-  r._search=[title(r),r.title,r.filename,r.batch,r.version,r.mood,r.notes,r.text_content,r.synced_lyrics,dateOf(r),...r._tags,...r._eras.map(e=>e.name),...(r.credits||[]).map(c=>c.name+' '+c.role)].join(' ').toLowerCase();
+  r._search=[title(r),r.title,r.filename,r.batch,r.version,r.mood,r.notes,r.text_content,r.synced_lyrics,dateOf(r),...r._tags,...r._tags.flatMap(t=>synonyms.get(t)||[]),...r._eras.map(e=>e.name),...(r.credits||[]).map(c=>c.name+' '+c.role)].join(' ').toLowerCase();
   if(r.type!=='audio')continue;
   const key=groupKey(r);
   if(!S.groups.has(key))S.groups.set(key,[]);
@@ -131,7 +136,7 @@ export async function mediaURL(r,kind='file',bucket='archive-assets'){
  const key=bucket+'/'+path;
  if(path.startsWith('preview/')){
   if(!S.admin)return '';
-  if(!localURLs.has(key)){const blob=await local('get',S.user+'/'+key);if(!blob)return '';localURLs.set(key,URL.createObjectURL(blob))}
+  if(!localURLs.has(key)){const user=S.user,blob=await local('get',user+'/'+key);if(!blob||!S.admin||user!==S.user)return '';if(!localURLs.has(key))localURLs.set(key,URL.createObjectURL(blob))}
   return localURLs.get(key);
  }
  if(signed.get(key)?.until>Date.now())return signed.get(key).url;
@@ -180,5 +185,9 @@ export async function save(key,values,action='upsert'){
 }
 export async function resetPreview(){
  requireAdmin();if(RELEASE)return;
- await local('delete',S.user);await load();
+ const user=S.user,changes=S.preview;
+ const paths=new Set(changes.flatMap(c=>c.values.flatMap(v=>[v.storage_path,v.cover_storage_path,v.banner_storage_path].filter(x=>x?.startsWith('preview/')).map(x=>user+'/'+(c.key==='private'?'private-live-assets':'archive-assets')+'/'+x))));
+ await local('delete',user);
+ await Promise.all([...paths].map(key=>local('delete',key)));
+ for(const url of localURLs.values())URL.revokeObjectURL(url);localURLs.clear();await load();
 }

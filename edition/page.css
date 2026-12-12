@@ -42,7 +42,7 @@ nav a[aria-current]{box-shadow:inset 0 -2px var(--accent)}
 .tools{gap:4px}
 .tools .text{color:#b12b0a}
 .skip{position:fixed;left:15px;top:-90px;z-index:80;background:var(--paper);color:var(--ink);padding:12px}
-.skip:focus{top:10px}
+.skip:focus{top:10px}main:focus-visible{outline:none}.workspace .on,.track .play[data-active=true],.tools .text{color:#ad300c}body.dark .tools .text{color:#ff7857}
 .cover{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4%;padding:clamp(55px,5.8vw,110px) 0 clamp(68px,6.5vw,130px)}
 .cover h1{font-size:clamp(108px,11.6vw,190px);line-height:.806;letter-spacing:-.052em;font-weight:590;margin:.21em 0 .23em -.045em}
 .slash{color:var(--accent);font-weight:425;letter-spacing:-.1em;font-size:.94em}
@@ -80,6 +80,15 @@ nav a[aria-current]{box-shadow:inset 0 -2px var(--accent)}
 .sticker span{display:block;font:700 1.65cqw/1.4 monospace;letter-spacing:-.05em;margin-top:13%;text-transform:uppercase}
 .rule{border-block:1px solid var(--ink) var(--line);border-top:1px solid var(--ink);border-bottom:1px solid var(--line);padding-block:20px;margin-top:48px}
 .rotation .rule{margin-top:0}
+.comparison{display:grid;grid-template-columns:38% minmax(0,1fr);align-items:center;margin-top:60px;background:#1d1d1b;color:#f7f6f1}
+.comparison>div:last-child{padding:6% 10%}
+.comparison h2{font-size:clamp(38px,4.6vw,80px);margin:20px 0}
+.comparison p{max-width:410px;color:#c2c1be}
+.comparison>div>div:not(.art){display:flex;gap:24px;flex-wrap:wrap;margin:28px 0 8px}
+.take{display:flex;align-items:center;gap:12px;font-size:19px;text-align:left}
+.take small{display:block;font-size:11px;color:#c2c1be;margin-top:5px}
+.take[aria-pressed=true]{color:#ff7143}
+@media(max-width:720px){.comparison{grid-template-columns:1fr}.comparison>div:last-child{padding:25px}.comparison .art{aspect-ratio:1.7}.comparison>div>div:not(.art){gap:18px}.take small{font-size:10px}}
 .rule a{font-size:16px;font-weight:520}
 .track{display:grid;grid-template-columns:35px 44px minmax(0,1fr) minmax(125px,14%) minmax(125px,14%) 43px;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--line)}
 .track:hover{background:#8e89770b}

@@ -1,9 +1,23 @@
 import {S,row,db,checked,save,RELEASE,requireAdmin,title,isLive,dateOf} from './store.js';
 import {$,esc,btn,link,head,tracks,blank,icon,prefs,fail,refresh,toast,playable,go,date} from './ui.js';
 import {P,start,media,stop} from './player.js';
+let hosted=null,pending=Promise.resolve();
+export function hostSet(keys=null){
+ hosted=keys;
+}
+window.addEventListener('identityclear',()=>hostSet());
+function publishPosition(){
+ const set=hosted,key=P.id,index=set?.indexOf(key);
+ if(!set||!S.admin||!S.room.is_live||index<0||!publicTrack(key)||P.pending)return;
+ const state={room_id:'main',is_live:true,asset_key:key,title:title(row(key)),type:row(key).type,position:media.currentTime,playing:!media.paused,queue_index:index,updated_at:new Date().toISOString()};
+ pending=pending.then(async()=>{if(hosted===set&&S.room.is_live&&S.admin)await save('shows',state,'update')}).catch(fail)
+}
+for(const event of ['playing','pause','seeked'])media.addEventListener(event,()=>setTimeout(publishPosition,100));
 let interval,following='',audience=[],token=prefs('token')||crypto.randomUUID();
 prefs('token',token);
 const shows=()=>S.premieres.filter(x=>['scheduled','live'].includes(x.status)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
+const past=()=>S.premieres.filter(x=>x.status==='ended').sort((a,b)=>b.starts_at.localeCompare(a.starts_at));
+const setKeys=s=>(s.queue||[]).filter(x=>x.source!=='private'&&publicTrack(x.key)).map(x=>x.key);
 const showTime=v=>esc(new Date(v).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}));
 const publicTrack=id=>{const r=row(id);return playable(r)&&!r._private?r:null};
 export function live(){
@@ -16,6 +30,7 @@ export function live(){
  ${S.announcements.filter(a=>a.is_pinned).map(a=>`<p class="announce">${esc(a.message)}</p>`).join('')}
  ${shows().length?head('coming up')+shows().map(s=>`<article class="credit"><h3>${esc(s.title)}</h3><time>${showTime(s.starts_at)}</time>${S.admin?btn('show','edit',s.id,'text'):''}</article>`).join(''):''}
  ${r.is_live?`<details open><summary>audience</summary><div id="chat"></div><form id="talk"><input placeholder="Name" aria-label="Name" required maxlength="30" name="name" value="${esc(prefs('alias'))}"><input aria-label="Message" name="message" maxlength="320" required placeholder="Write a message"><button class="primary">${RELEASE?'send':'rehearse'}</button></form>${RELEASE?'':'<small>preview messages stay here</small>'}</details>`:''}
+ ${past().length?head('past shows')+past().map(s=>`<details><summary>${esc(s.title)} · ${showTime(s.starts_at)}</summary>${setKeys(s).length?btn('replay','play set',s.id,'primary')+tracks(setKeys(s).map(row),true):blank('No public recording of this show is available.')}</details>`).join(''):''}
  ${head('past performances')}${performances.length?tracks(performances,true):blank('No performances have been catalogued yet.',link('songs','browse studio recordings →'))}</section>`
 }
 function chat(){
@@ -68,6 +83,7 @@ async function moderate(id,reason){
  await save('messages',{id,is_hidden:true},'update');chat()
 }
 export const roomActions={
+ replay(id){const ids=setKeys(past().find(s=>s.id===id));if(ids.length)return start(row(ids[0]),ids)},
  follow(){if(following){following='';stop()}else join();refresh()},
  hideChat:id=>moderate(id),timeout:id=>moderate(id,'timeout'),ban:id=>moderate(id,'ban')
 };

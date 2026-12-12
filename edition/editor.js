@@ -69,7 +69,7 @@ export function editEra(key){
  const style=()=>pick('mode','Placement',['strip','background'],s.mode)+pick('fit','Fit',['cover','contain'],s.fit)+
  [['x','Horizontal position',0,100,50],['y','Vertical position',0,100,50],['height','Height',160,800,380],['opacity','Opacity',.05,1,1],['fade','Fade',0,1,0],['blur','Blur',0,20,0]].map(([k,l,min,max,f])=>field(k,l,s[k]??f,'range',`min="${min}" max="${max}" step="${max===1?.01:1}"`)).join('');
  const f=form(key?'edit era':'new era',`
- ${field('name','Era name',e.name,'text','required')}${field('description','Story',e.description,'area')}
+ ${field('name','Era name',e.name,'text','required maxlength="120"')}${field('description','Story',e.description,'area')}
  <div class="pair">${field('start_date','From',e.start_date,'date')}${field('end_date','Until',e.end_date,'date')}</div>
  ${cap.notes?field('notes','Exhibition notes',e.notes,'area'):''}
  ${cap.banner?area('banner',`<div class="bannerProof"><img id="bannerPreview" alt=""></div>${artInput('banner','Banner or animated GIF',e)}<div class="pair">${style()}</div>`):'<p class="warning">Banner settings are unavailable on this database. Other fields can still be saved.</p>'}
@@ -104,27 +104,32 @@ export function editItem(key,type='audio',parent){
  const original=row(key)||{},r=parent?{title:parent.title,world_title:parent.world_title,project_key:parent.project_key||groupKey(parent),version:'v'+(num(group(parent)[0])+1),batch:parent.batch,mood:parent.mood,credits:parent.credits}:original;
  const performance=type==='live';type=r.type||(performance?'audio':type);
  const text=type==='text',image=type==='image',sound=!text&&!image;
+ const meta=S.meta.find(m=>m.asset_id===key)||{};
  const soundFields=`<div class="pair">${field('version','Version',r.version||'v1','text','required')}${field('mood','Mood',r.mood||(performance?'live':'raw'))}</div>
  ${area('artwork',`<img class="proofArt" id="coverPreview" alt="">${artInput('cover','Artwork',r)}`)}
  ${area('lyrics',`<p>One line at a time. Place the cursor on a line and mark the playhead.</p>${field('synced_lyrics','Lyrics with optional [mm:ss.xx] times',r.synced_lyrics,'area','rows="12"')}${key?btn('audition','play / pause',key,'text')+btn('markLine','stamp line',key,'text'):''}`)}
  ${area('credits and streaming',field('credits','One per line, name | role',(r.credits||[]).map(c=>c.name+' | '+(c.role||'')).join('\n'),'area')+['spotify','apple','youtube','soundcloud'].map(k=>field(k+'_url',k,r[k+'_url'],'url','pattern="https://.+"')).join(''))}
+ ${S.cap.meta?area('tempo and key',field('estimated_bpm','Tempo in BPM',meta.estimated_bpm,'number','min="20" max="400" step=".001"')+field('estimated_musical_key','Key',meta.estimated_musical_key,'text','maxlength="40"')+field('estimated_time_signature','Time signature',meta.estimated_time_signature,'text','maxlength="20"')):''}
  ${area('recording details',field('world_title','Shared song name',r.world_title)+field('world_summary','Story',r.world_summary,'area')+field('project_key','Group versions under this key',r.project_key))}`;
  const f=form(parent?'add a version':(key?'edit ':'new ')+(performance?'performance':({text:'note',image:'photograph',video:'film',audio:'recording'}[type]||type)),`
- ${field('title','Title',r.title,'text','required')}
+ ${field('title','Title',r.title,'text','required maxlength="120"')}
  ${text?field('text_content','Note',r.text_content,'area','required'):key?'':file('asset',image?'Photograph':'Recording',image?artTypes:performance?'audio/*,video/*':type+'/*',true)}
  <div class="pair">${field('asset_date','Date',r.asset_date,'date')}${field('asset_time','Time',r.asset_time,'time','step="1"')}</div>
  ${field('notes',image?'Caption':'Context',r.notes,'area')}
  ${sound?soundFields:capRecording(r)}
  ${area('organization',field('batch','Folder',r.batch||(performance?'live':'__root__'),'text','required list="folders"')+`<datalist id="folders">${[...new Set([...S.folders.map(x=>x.path),...S.rows.map(x=>x.batch)])].map(x=>option(x,x)).join('')}</datalist>`+field('sort_order','Archive position',r.sort_order||0,'number')+pick('asset_role','Role',['version','visual','note','artifact'],r.asset_role||(text?'note':image?'visual':'version')))}
+ ${S.cap.tags&&S.cap.joins&&S.tags.length?area('tags',S.tags.map(t=>`<label class="check"><input type="checkbox" name="tag" value="${esc(t.id)}" ${r._tags?.includes(t.name)?'checked':''}>${esc(t.name)}</label>`).join('')):''}
  ${S.cap.links?`<fieldset><legend>Eras</legend>${S.eras.map(e=>`<label class="check"><input type="checkbox" name="era" value="${esc(e.id)}" ${(r._eras||parent?._eras||[]).includes(e)?'checked':''}>${esc(e.name)}</label>`).join('')}</fieldset>`:''}`,async(d,f,fd)=>{
   const data={id:key||id(),title:d.title.trim(),asset_date:d.asset_date||null,asset_time:d.asset_time||null,notes:d.notes,batch:d.batch.trim(),asset_role:d.asset_role,sort_order:+d.sort_order||0,type};
   if(text)data.text_content=d.text_content;
   if(!sound&&S.cap.attachment)data.recording_id=d.recording_id||null;
   if(sound){
+   for(const [k,n] of Object.entries({version:24,mood:32,world_title:120,world_summary:4000,project_key:100,synced_lyrics:40000,notes:12000}))if(d[k].length>n)throw Error(k.replaceAll('_',' ')+' exceeds '+n+' characters.');
    for(const k of ['version','mood','world_title','world_summary','project_key','synced_lyrics','spotify_url','apple_url','youtube_url','soundcloud_url'])data[k]=d[k];
    data.credits=d.credits.split('\n').filter(x=>x.trim()).map((line,i)=>{const [name,...role]=line.split('|');return {...(r.credits?.[i]||{}),name:name.trim(),role:role.join('|').trim()}});
    if(!key&&S.rows.some(x=>x.type===type&&groupKey(x)===groupKey(data)&&num(x)===num(data)))throw Error('This version already exists. Change the version or group key.');
   }
+  if(d.notes.length>12000||data.credits?.length>80)throw Error('Maximum 12,000 characters of context and 80 credits.');
   if(!key&&!text){
    const kind=d.asset.type.split('/')[0];
    if(kind!==type&&!(performance&&kind==='video'))throw Error('The file does not match this entry type.');
@@ -134,13 +139,25 @@ export function editItem(key,type='audio',parent){
   if(sound)await artwork(data,d,r,'cover','covers');
   await save('rows',data,key?'update':'insert');
   try{
+   if(sound&&S.cap.meta){
+    const values={estimated_bpm:d.estimated_bpm?+d.estimated_bpm:null,estimated_musical_key:d.estimated_musical_key||null,estimated_time_signature:d.estimated_time_signature||null};
+    const diff=Object.fromEntries(Object.entries(values).filter(([k,v])=>String(v??'')!==String(meta[k]??'')));
+    if(Object.keys(diff).length)await save('meta',{asset_id:data.id,...diff},meta.asset_id?'update':'insert')
+   }
+   if(S.cap.tags&&S.cap.joins&&S.tags.length){
+    const ids=fd.getAll('tag'),current=S.joins.filter(j=>j.asset_id===data.id);
+    const add=ids.filter(k=>!current.some(j=>j.tag_id===k)).map(tag_id=>({asset_id:data.id,tag_id,source:'manual'}));
+    const drop=current.filter(j=>!ids.includes(j.tag_id)&&S.tags.some(t=>t.id===j.tag_id));
+    if(add.length)await save('joins',add,'insert');
+    if(drop.length)await save('joins',drop,'delete')
+   }
    if(S.cap.links&&S.cap.eras){
     const ids=fd.getAll('era');
     for(const era of ids)await addLinks([data.id],era);
     const remove=S.links.filter(l=>l.asset_id===data.id&&!ids.includes(l.era_id)&&S.eras.some(e=>e.id===l.era_id));
     if(remove.length)await save('links',remove,'delete')
    }
-  }catch(e){close();go('item/'+data.id);throw Error('Entry saved. Reopen to retry era links. '+e.message)}
+  }catch(e){close();go('item/'+data.id);throw Error('Entry saved. Reopen to check metadata, tags and era links. '+e.message)}
   return 'item/'+data.id
  });
  if(sound)attachProof(f,'cover',r)
@@ -156,6 +173,6 @@ export function markLine(key){
 export function remove(key,kind='rows'){
  const r=kind==='rows'?row(key):S[kind].find(x=>x.id===key);
  confirmChange('remove entry','Remove “'+(r.name||title(r))+'”'+(RELEASE?' and linked metadata from the archive? This cannot be undone.':' from this preview?')+' Stored media files will remain.',async()=>{
-  if(P.id===key)stop();await save(kind,{id:key},'delete');return 'studio'
+  if(P.id===key)stop();else P.queue=P.queue.filter(k=>k!==key);await save(kind,{id:key},'delete');return 'studio'
  },'remove')
 }
