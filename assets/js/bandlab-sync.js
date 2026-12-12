@@ -139,6 +139,7 @@
     for await (var pair of handle.entries()) {
       var name = pair[0];
       var child = pair[1];
+      if(child.kind === 'directory' && name === '.bandlab-browser-profile') continue;
       var path = normalizeSourcePath(prefix ? `${prefix}/${name}` : name);
       if(child.kind === 'directory') await enumerateDirectoryHandle(child,path,output);
       else {
@@ -425,6 +426,7 @@
         ['project-version',item.projectId ? byProjectVersion.get(`${item.projectId}:${version}`) : null],
         ['filename-version',byFileVersion.get(`${item.filename.toLowerCase()}:${version}`)],
         ['title-version',byTitleVersion.get(`${item.archiveTitle.toLocaleLowerCase()}:${version}`)],
+        ['source-title-version',byTitleVersion.get(`${item.projectTitle.toLocaleLowerCase()}:${version}`)],
         ['unique-date-version',dateVersionKey && sourceDateVersionCounts.get(dateVersionKey) === 1 ? byDateVersion.get(dateVersionKey) : null]
       ];
       var match = candidates.find(([kind,row]) => {
@@ -439,24 +441,34 @@
       var ambiguous = byRevision.get(item.revisionId) === null ||
         byProjectVersion.get(`${item.projectId}:${version}`) === null ||
         byFileVersion.get(`${item.filename.toLowerCase()}:${version}`) === null ||
-        byTitleVersion.get(`${item.archiveTitle.toLocaleLowerCase()}:${version}`) === null;
+        byTitleVersion.get(`${item.archiveTitle.toLocaleLowerCase()}:${version}`) === null ||
+        byTitleVersion.get(`${item.projectTitle.toLocaleLowerCase()}:${version}`) === null;
       if(!existing) item.status = ambiguous ? 'conflict' : 'new';
       else if(item.matchKind !== 'revision') item.status = 'conflict';
       else {
         var existingSha = String(existing.getAttribute('data-source-sha256') || '').toUpperCase();
         var sourceProject = existing.getAttribute('data-source-project-id');
-        item.status = (item.projectId && sourceProject && sourceProject !== item.projectId) ||
-          (item.sha256 && existingSha && item.sha256 !== existingSha) ? 'conflict' : 'unchanged';
+        item.audioDiffers = Boolean(item.sha256 && existingSha && item.sha256 !== existingSha);
+        item.status = item.projectId && sourceProject && sourceProject !== item.projectId ? 'conflict' : 'unchanged';
       }
       item.analysisSyncNeeded = Boolean(item.analysis && typeof bandlabAnalysisNeedsSync === 'function' && bandlabAnalysisNeedsSync(item));
     });
   }
 
   async function scanBandlabEntries(rawEntries, sourceLabel, handle) {
-    var entries = Array.from(rawEntries || []).slice(0,6001).map(entry => ({ file:entry.file, path:normalizeSourcePath(entry.path || entry.file && entry.file.webkitRelativePath || entry.file && entry.file.name) })).filter(entry => entry.file && entry.path);
+    var entries = Array.from(rawEntries || []).filter(entry => !/(^|[\\/])\.bandlab-browser-profile([\\/]|$)/i.test(entry.path || entry.file?.webkitRelativePath || '')).slice(0,6001).map(entry => ({ file:entry.file, path:normalizeSourcePath(entry.path || entry.file && entry.file.webkitRelativePath || entry.file && entry.file.name) })).filter(entry => entry.file && entry.path);
     if(!entries.length) throw new Error('no files were found in that folder');
     if(entries.length > 6000) throw new Error('source contains more than 6000 files');
     var fileMap = new Map(entries.map(entry => [entry.path.toLowerCase(),entry]));
+    var catalogEntry = entries.find(entry => /(^|\/)akrasia_r2_catalog\.json$/i.test(entry.path));
+    var r2Catalog = new Map();
+    if(catalogEntry) {
+      try {
+        var catalog = JSON.parse(await catalogEntry.file.text());
+        if(!Array.isArray(catalog.objects)) throw new Error('invalid R2 catalog');
+        catalog.objects.forEach(row => r2Catalog.set(`${row.projectId}/${row.revisionId}`,row));
+      } catch(error) { throw new Error('R2 upload catalog could not be read; import stopped'); }
+    }
     var manifestEntries = entries.filter(entry => /(^|\/)manifest\.json$/i.test(entry.path));
     if(!manifestEntries.length) throw new Error('no BandLab manifest.json files were found');
     var items = [];
@@ -480,6 +492,7 @@
         var validation = validateAssetFile(sourceEntry.file,'audio');
         if(validation) { warnings.push(validation); continue; }
         var item = makeBandlabItem(manifest,revision,sourceEntry,manifestEntry.path);
+        if(r2Catalog.has(`${item.projectId}/${item.revisionId}`)) item.r2CatalogEntry = r2Catalog.get(`${item.projectId}/${item.revisionId}`);
         var original = item.metadata.originalBandlab;
         if(original.coverFilename) {
           var coverEntry = findSourceSibling(fileMap,directory,original.coverFilename);
@@ -523,7 +536,7 @@
       var duplicateTitle = titleProjects.get(item.projectTitle.toLocaleLowerCase())?.size > 1;
       var sourceFolder = cleanSingleLine(item.sourceFolder,120);
       item.archiveTitle = duplicateTitle
-        ? (sourceFolder && sourceFolder.toLocaleLowerCase() !== item.projectTitle.toLocaleLowerCase() ? sourceFolder : `${item.projectTitle} [${cleanSourceToken(item.projectSelectionKey,8)}]`)
+        ? (sourceFolder && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sourceFolder) && sourceFolder.toLocaleLowerCase() !== item.projectTitle.toLocaleLowerCase() ? sourceFolder : `${item.projectTitle} [${cleanSourceToken(item.projectSelectionKey,8)}]`)
         : item.projectTitle;
       item.projectKey = normalizedWorldKey(item.archiveTitle) || `song-${stableSourceHash(item.projectSelectionKey)}`;
       item.metadata.archiveTitle = item.archiveTitle;
@@ -756,7 +769,7 @@
       source_kind:'bandlab',
       source_project_id:item.projectId || item.projectSelectionKey,
       source_revision_id:item.revisionId,
-      source_sha256:item.sha256,
+      source_sha256:item.existingRow?.getAttribute('data-source-sha256') || item.sha256,
       source_url:item.sourceUrl,
       source_metadata:item.metadata,
       synced_at:syncedAt
@@ -781,8 +794,17 @@
     var sourceMatch = await supabaseClient.from('archive_source_provenance').select('asset_id').eq('source_kind','bandlab').eq('source_revision_id',item.revisionId).maybeSingle();
     if(sourceMatch.error) throw sourceMatch.error;
     if(sourceMatch.data) throw new Error('Revision already imported; rescan before uploading.');
-    var r2Url = bandlabR2MediaUrl(item);
-    var useR2 = await bandlabR2MediaExists(r2Url,item.file.size);
+    var catalogRow = item.r2CatalogEntry;
+    if(catalogRow && (catalogRow.status !== 'uploaded' && catalogRow.status !== 'skipped' ||
+        String(catalogRow.sha256 || '').toLowerCase() !== String(item.sha256 || '').toLowerCase() ||
+        Number(catalogRow.size) !== item.file.size ||
+        !String(catalogRow.mediaUrl || '').startsWith(`${BANDLAB_R2_MEDIA_BASE}/audio/bandlab/`))) {
+      throw new Error('R2 audio is not verified for this revision; finish the R2 upload first.');
+    }
+    var r2Url = catalogRow ? catalogRow.mediaUrl : bandlabR2MediaUrl(item);
+    // The uploader verified the object hash through R2 before writing this catalog.
+    // Browser HEAD requests can be blocked even when the public audio GET works.
+    var useR2 = catalogRow ? true : await bandlabR2MediaExists(r2Url,item.file.size);
     var storagePath = useR2 ? '' : `bandlab/${projectToken}/${revisionToken}-${safeName}`.slice(0,500);
     if(!useR2) {
       var upload = await supabaseClient.storage.from(STORAGE_BUCKET).upload(storagePath,item.file,{ upsert:false, contentType:item.file.type || undefined, cacheControl:'3600' });

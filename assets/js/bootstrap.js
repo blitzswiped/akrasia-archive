@@ -208,7 +208,7 @@
     if(drawer && drawer.parentElement !== document.body) document.body.appendChild(drawer);
     var alreadySeen = false;
     try { alreadySeen = localStorage.getItem('akrasia_cinematic_intro_seen_v3') === '1'; } catch(error) {}
-    if(alreadySeen) {
+    if(alreadySeen || document.documentElement.hasAttribute('data-intro-unavailable')) {
       var intro = document.getElementById('archiveIntro');
       if(intro) intro.remove();
       document.documentElement.classList.remove('intro-running');

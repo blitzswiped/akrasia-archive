@@ -15,7 +15,15 @@ const pages = ['index.html', 'AKRASIA_GUIDELINES.html', 'AKRASIA_PLAYGROUND.html
 for (const page of pages) fs.copyFileSync(path.join(root, page), path.join(output, page));
 fs.cpSync(path.join(root, 'assets'), path.join(output, 'assets'), { recursive: true });
 
-const html = fs.readFileSync(path.join(output, 'index.html'), 'utf8');
+const index = path.join(output, 'index.html');
+let html = fs.readFileSync(index, 'utf8');
+const introAvailable = ['desktop','mobile'].every(layout =>
+  fs.existsSync(path.join(output, 'assets', 'video', `akrasia-intro-${layout}.mp4`))
+);
+if (!introAvailable) {
+  html = html.replace('<html lang="en">', '<html lang="en" data-intro-unavailable>');
+  fs.writeFileSync(index, html);
+}
 const references = [...html.matchAll(/(?:src|href)=["'](assets\/(?:js|css)\/[^"']+)["']/g)]
   .map(match => match[1]);
 const referencePaths = references.map(reference => new URL(reference,'https://akrasia.local/').pathname.replace(/^\/+/,''));

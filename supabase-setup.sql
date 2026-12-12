@@ -104,6 +104,7 @@ alter table public.archive_assets add column if not exists apple_url text defaul
 alter table public.archive_assets add column if not exists youtube_url text default '';
 alter table public.archive_assets add column if not exists soundcloud_url text default '';
 alter table public.archive_assets add column if not exists text_content text default '';
+alter table public.archive_assets add column if not exists recording_id uuid references public.archive_assets(id) on delete set null;
 alter table public.archive_assets add column if not exists project_key text default '';
 alter table public.archive_assets add column if not exists world_title text default '';
 alter table public.archive_assets add column if not exists asset_role text default 'version';
