@@ -88,9 +88,17 @@ const painting=(()=>{
   ctx.putImageData(output,0,0);
   return {src,wet,n,w}
  }
+ function imprint(){
+  const box=document.querySelector('.pairArt .cover'),art=paper.lastElementChild;
+  if(!box||!art)return;
+  let copy=box.querySelector('canvas');
+  if(!copy){copy=makeCanvas(620);box.replaceChildren(copy)}
+  const ctx=copy.getContext('2d');
+  ctx.globalCompositeOperation='copy';ctx.drawImage(art,0,0,620,620)
+ }
  async function show(item){
   const key=item.id+'|'+(item.cover||'').length+'|'+(item.cover||'').slice(-65);
-  if(key===signature)return;
+  if(key===signature)return imprint();
   signature=key;
   const epoch=++ticket;
   cancelAnimationFrame(frame);commit=null;
@@ -113,7 +121,7 @@ const painting=(()=>{
    if(epoch!==ticket)return;
    cancelAnimationFrame(frame);
    output.globalCompositeOperation='source-over';output.drawImage(src,0,0);
-   paper.replaceChildren(canvas);paper.dataset.ready=item.id;commit=null
+   paper.replaceChildren(canvas);paper.dataset.ready=item.id;commit=null;imprint()
   };
   commit=finish;
   if(still()||document.hidden)return finish();
@@ -129,7 +137,7 @@ const painting=(()=>{
    }
    overlay.putImageData(pixels,0,0);
    output.globalCompositeOperation='source-over';output.drawImage(src,0,0);
-   output.globalCompositeOperation='destination-in';output.drawImage(mask,0,0,w,w);
+   output.globalCompositeOperation='destination-in';output.drawImage(mask,0,0,w,w);imprint();
    frame=requestAnimationFrame(animate)
   }
   animate(start)

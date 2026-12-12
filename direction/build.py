@@ -42,8 +42,8 @@ def build(server=False):
   records.append(dict(id=m.parent.name,name=p['projectTitle'],cover=art,credits=', '.join(filter(None,people)),versions=sorted(versions,key=lambda x:-x['n'])))
  data=json.dumps(records,separators=(',',':')).replace('<','\\u003c')
  layout=(src/'index.html').read_text('utf8')
- css=(src/'space.css').read_text('utf8').replace('TYPE_FILE',uri(root/'edition'/'type.woff2','font/woff2'))
- code='\n'.join((src/f).read_text('utf8') for f in ('wash.js','room.js'))
+ css='\n'.join((src/f).read_text('utf8') for f in ('space.css','collection.css','songs.css','reactions.css')).replace('TYPE_FILE',uri(root/'edition'/'type.woff2','font/woff2'))
+ code='\n'.join((src/f).read_text('utf8') for f in ('wash.js','mural.js','reactions.js','discovery.js','room.js'))
  page=layout.replace('/* STYLE */',css).replace('/* ENGINE */',code).replace('/* RECORDS */',data)
  if not server:
   out.write_text(page,'utf8')
