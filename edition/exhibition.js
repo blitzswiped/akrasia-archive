@@ -31,7 +31,7 @@ function picks(){
 export function home(){
  const list=picks(),r=list[0];
  return `<section class="cover"><div class="foreword">${stamp('a personal music archive')}<h1>akrasia<span class="slash"> /</span><br>archive</h1>
- <p>Angel’s music, from first takes to final mixes.<br>Explore the recordings, photos and notes behind each era.</p>
+ <p>Angel’s music, from first takes to final mixes.<br>Hear how each song changed along the way.</p>
  <div class="actions">${r?btn('play','Play '+title(r),r.id,'primary',icon('play',16)+'<b>start listening</b>'):''}<a href="#eras">explore eras ${icon('arrow',18)}</a></div></div>
  ${disc(r)}</section>
  <section class="rotation">${head('in rotation','songs','all songs')}${tracks(list)}</section>
@@ -96,7 +96,7 @@ export function bannerStyle(s={}){
 export function era(e){
  if(!e)return blank('This era is unavailable.',link('eras','all eras'));
  const i=S.eras.indexOf(e),next=S.eras[i+1],rows=S.rows.filter(r=>r._eras.includes(e));
- const music=recent(rows.filter(playable)),heads=Array.from(new Map(music.map(r=>[r.type==='audio'?groupKey(r):r.id,r])).values());
+ const music=recent(rows.filter(playable)),heads=Array.from(new Map(music.slice().reverse().map(r=>[r.type==='audio'?groupKey(r):r.id,r])).values()).reverse();
  const related=S.eras.filter(x=>x.parent_era_id===e.id||e.parent_era_id===x.id);
  const people=[...new Set(music.flatMap(r=>r.credits?.map(c=>c.name)||[]))].filter(Boolean);
  return `<section class="exhibit" style="--tint:${color(e.accent_color)}"><div class="spread">${back('eras','all eras')}${edit(e,'editEra')}</div>
@@ -104,12 +104,12 @@ export function era(e){
  <div class="context"><div>${has(e)?art(e):''}${heads.length?btn('playEra','play this era',e.id,'primary',icon('play',16)+' listen to this era'):''}</div><div><p>${esc(e.description)}</p>${e.notes?`<p>${esc(e.notes)}</p>`:''}${people.length?`<small>with ${esc(people.join(', '))}</small>`:''}</div></div>
  ${music.length?head('recordings')+tracks(heads):blank('No linked recordings yet.')}
  ${rows.some(r=>r.type==='image')?head('contact sheet')+gallery(rows.filter(r=>r.type==='image')):''}
- ${rows.some(r=>notes().includes(r))?head('from the notebook')+notebook(rows.filter(r=>notes().includes(r))):''}
+ ${rows.some(r=>r.type==='text'||r.type==='note')?head('from the notebook')+notebook(rows.filter(r=>r.type==='text'||r.type==='note')):''}
  ${related.length?head('connected eras')+eraRows(related):''}${next?head('next chapter','era/'+next.id,next.name):''}</section>`
 }
 export function timeline(){
  const years=new Map();
- const events=[...S.rows.map(r=>({at:dateOf(r),r})),...S.eras.map(e=>({at:e.start_date||'',e}))].sort((a,b)=>a.at.localeCompare(b.at));
+ const events=[...S.rows.map(r=>({at:dateOf(r),r})),...S.eras.map(e=>({at:e.start_date||'',e}))].sort((a,b)=>(a.at||'z').localeCompare(b.at||'z'));
  for(const event of events){
   const year=event.at?.slice(0,4)||'undated';
   if(!years.has(year))years.set(year,new Map());

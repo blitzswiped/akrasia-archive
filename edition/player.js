@@ -64,10 +64,10 @@ export function sync(){
   const active=el.dataset.id===P.id&&!media.paused;
   if(el.dataset.active===String(active))return;
   el.dataset.active=String(active);
-  const glyph=el.querySelector('svg');
+  const glyph=el.querySelector(':scope > svg:not(.marker)');
   if(glyph)glyph.outerHTML=icon(active?'pause':'play',+glyph.getAttribute('width')||16);
   const name=title(row(el.dataset.id));el.setAttribute('aria-label',(active?'Pause ':'Play ')+name);
-  if(el.querySelector('b'))el.querySelector('b').textContent=active?'pause':'start listening';
+  if(el.querySelector('b'))el.querySelector('b').textContent=active?'pause':P.id===el.dataset.id?'resume':'start listening';
  });
  if($('#audioState'))$('#audioState').textContent=P.error||(P.pending?'loading…':'');
  tick();hydrate()
@@ -76,7 +76,7 @@ function tick(){
  const t=media.currentTime,d=media.duration;
  $$('.seek').forEach(x=>{x.value=d?1000*t/d:0;x.style.setProperty('--fill',x.value/10+'%');x.setAttribute('aria-valuetext',clock(t)+' of '+clock(d))});
  $$('.elapsed').forEach(x=>x.textContent=clock(t));$$('.duration').forEach(x=>x.textContent=clock(d));
- const lines=$$('[data-time]'),active=lines.filter(l=>+l.dataset.time<=t).at(-1);
+ const lines=location.hash.startsWith('#item/')&&location.hash!=='#item/'+P.id?[]:$$('[data-time]'),active=lines.filter(l=>+l.dataset.time<=t).at(-1);
  if(active&&!active.classList.contains('now')&&Date.now()>lastScroll+2500&&$('#lines')?.scrollHeight>$('#lines')?.clientHeight){
   $('#lines').scrollTo({top:active.offsetTop-$('#lines').clientHeight*.32,behavior:'smooth'})
  }
@@ -121,7 +121,7 @@ export const commands={
   const ids=$$('[data-row]').map(x=>x.dataset.row);
   const r=row(id);return start(r,ids.includes(id)?ids:[id])
  },
- toggle(){if(!P.id)return;if(P.error)return start(current(),P.queue);if(!media.paused)media.pause();else return media.play().catch(fail)},
+ toggle(){if(!P.id)return;if(P.pending&&media.paused){stop();return}if(P.error)return start(current(),P.queue);if(!media.paused)media.pause();else return media.play().catch(fail)},
  prev:()=>step(-1),next:()=>step(1),stop,expand:()=>go('playing'),collapse:()=>go(P.returnTo||'home'),
  loop(){media.loop=P.loop=!P.loop;render()},mute(){media.muted=!media.muted;render()},
  add(id){if(!P.id)return start(row(id),[id],0,true);if(!P.queue.includes(id))P.queue.push(id);toast('In the queue');render()},

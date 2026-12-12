@@ -1,0 +1,135 @@
+import {S,db,checked,save,resetPreview,requireAdmin,load,upload,RELEASE,row,title,isLive} from './store.js';
+import {$,$$,esc,btn,ib,icon,dialog,link,close,refresh,toast,go,blank,playable,option,head,tracks} from './ui.js';
+import {P,start,stop,media,commands} from './player.js';
+import {editEra,editItem,proof,confirmChange,remove,markLine,addLinks,eraChoices,form,field,pick,slug} from './editor.js';
+import {importer,prepareImport,importTools} from './import.js';
+const sections={library:'collection',eras:'eras',shows:'live',import:'import',review:'review',settings:'settings'};
+let filter='',selected=new Set();
+window.addEventListener('identityclear',()=>{filter='';selected.clear()});
+const action=(v,text,id='')=>btn(v,text,id,'text');
+function library(){
+ return `<div class="workspaceBar"><input type="search" id="find" aria-label="Find an entry" placeholder="Title, folder, date or credit" value="${esc(filter)}">${action('selectBatch','select results')}${action('bulk','organize selection')}${action('folder','new folder')}</div><p id="count"></p><div id="shelf"></div>`
+}
+const filtered=()=>S.rows.filter(x=>x._search.includes(filter.toLowerCase()));
+function list(){
+ const rows=filtered();
+ $('#shelf').innerHTML=rows.map(r=>`<div class="workrow"><input name="select" aria-label="Select ${esc(title(r))}" type="checkbox" value="${esc(r.id)}" ${selected.has(r.id)?'checked':''}><a href="#item/${esc(r.id)}">${esc(title(r))}<small>${esc(r.batch)} / ${esc(r.type==='audio'?r.version:r.type)}</small></a>${ib('edit','Edit '+title(r),r.id)}${ib('more','Options for '+title(r),r.id)}</div>`).join('')||blank('No matching entries.');
+ count()
+}
+function count(){$('#count').textContent=filtered().length+' entries · '+selected.size+' selected'}
+export function setupStudio(tab){
+ if($('#shelf')){
+  list();$('#find').oninput=e=>{filter=e.target.value;list()};
+  $('#shelf').onchange=e=>{const el=e.target;if(el.checked)selected.add(el.value);else selected.delete(el.value);count()}
+ }
+ if(tab==='import')prepareImport()
+}
+function eraList(){
+ return `<h2>eras</h2>${action('newEra','new era')}${S.eras.map(e=>`<div class="credit"><a href="#era/${esc(e.id)}">${esc(e.name)} <small>${esc(e.visibility)}</small></a><div>${action('editEra','edit',e.id)}${action('removeEra','remove',e.id)}</div></div>`).join('')}<p>Assign recordings and notes from the collection or an entry’s editor.</p>`
+}
+function shows(){
+ return `<h2>live desk</h2><p>Prepare an ordered set of archive recordings. Private rehearsals stay separate.</p>
+ <div class="actions">${btn('show','schedule a show','','primary')}${action('create','add performance','live')}${action('announce','announcement')}${action('broadcast',S.room.is_live?'update broadcast':'start broadcast')}${S.room.is_live?action('endShow','end broadcast'):''}</div>
+ ${S.premieres.map(s=>`<div class="credit"><div>${esc(s.title)}<br><small>${esc(s.status)}</small></div><div>${action('show','edit',s.id)}${action('rehearse','rehearse',s.id)}</div></div>`).join('')}
+ ${head('private rehearsal')}${action('private','upload private recording')}${S.private.map(r=>`<div class="credit">${esc(r.title)}<div>${action('audition','play / pause',r.id)}${action('private','edit',r.id)}${action('removePrivate','remove',r.id)}</div></div>`).join('')}
+ ${head('audience')}${link('live','open room ↗')}${S.bans.map(r=>`<div class="credit">${esc(r.username)}${action('unban','restore chat',r.user_token)}</div>`).join('')}${S.announcements.map(r=>`<div class="credit">${esc(r.message)}${action('pin',r.is_pinned?'unpin':'pin',r.id)}</div>`).join('')}`
+}
+function settings(){
+ return `<h2>connection</h2><p>${RELEASE?'Archive writes enabled.':'Edits are stored on this browser for this account. Clearing site data removes them.'}</p>
+ ${S.errors.length?`<p role="alert">Unavailable collections · ${esc(S.errors.join(', '))}</p>`:''}
+ ${['rows','eras','banner','attachment','sources','reviews','private'].map(k=>`<div class="credit">${k}<small>${S.cap[k]?'available':'unavailable'}</small></div>`).join('')}
+ ${action('password','change password')}${action('logout','sign out')}${RELEASE?'':action('discard','discard staged edits')}`
+}
+function reviews(){
+ const list=S.reviews.filter(x=>!['accepted','rejected'].includes(x.status));
+ return `<h2>private drafts</h2><p>Listen before accepting a suggestion. Check each value against the recording.</p>${list.map(x=>`<div class="credit"><div>${esc(title(row(x.asset_id)))}<br><small>${esc(x.kind)} · ${esc(x.status)}</small></div>${action('review','review',x.id)}</div>`).join('')||blank('No drafts waiting for review.')}`
+}
+export function studio(tab){
+ requireAdmin();if(!Object.hasOwn(sections,tab))tab='library';
+ return `<section class="studio"><div class="spread"><h1>studio</h1>${btn('newEntry','create','','primary',icon('plus',18)+' create')}</div>
+ <p class="stamp">${RELEASE?'archive connected':'preview · edits stay on this device'}</p>
+ <div class="workspace"><aside>${Object.entries(sections).map(([k,n])=>link('studio/'+k,n,k===tab?'on':'')).join('')}</aside><section>${({library,eras:eraList,shows,import:importer,review:reviews,settings})[tab]()}</section></div></section>`
+}
+function organize(){
+ const ids=[...selected].filter(row);if(!ids.length)throw Error('Select at least one entry.');
+ form('organize '+ids.length+' entries',field('batch','Move to folder')+field('mood','Set mood')+pick('era','Add to era',[['','Leave unchanged'],...eraChoices()])+field('order','Starting position in selected order','','number')+'<p>Blank fields stay unchanged.</p>',async d=>{
+  if(d.batch.trim()||d.mood.trim()||d.order)await save('rows',ids.map((id,i)=>({id,...(d.batch.trim()?{batch:d.batch.trim()}:{}),...(d.mood.trim()?{mood:d.mood.trim()}:{}),...(d.order?{sort_order:+d.order+i}:{})})),'update');
+  if(d.era)await addLinks(ids,d.era);selected.clear()
+ })
+}
+function queueEditor(id){
+ const s=S.premieres.find(s=>s.id===id)||{},keys=(s.queue||[]).map(x=>x.key);
+ const at=s.starts_at?new Date(s.starts_at):new Date(Date.now()+3600000);
+ const f=form('show details',field('title','Title',s.title,'text','required')+field('starts','Start in your time zone',new Date(+at-at.getTimezoneOffset()*60000).toISOString().slice(0,16),'datetime-local','required')+pick('status','Schedule',['scheduled','live','ended','cancelled'],s.status)+pick('entry','Add to set',S.rows.filter(playable).map(r=>[r.id,title(r)+' · '+r.version]))+'<button type="button" id="enqueue">add recording</button><div id="setlist"></div>',async d=>{
+  if(!keys.length||keys.some(k=>!row(k)||row(k)._private)||keys.length>200)throw Error('Choose 1–200 available public recordings.');
+  const queue=keys.map(key=>({key,title:title(row(key)),type:row(key).type,source:'archive'}));
+  await save('premieres',{id:id||crypto.randomUUID(),title:d.title,starts_at:new Date(d.starts).toISOString(),status:d.status,queue,queue_length:queue.length},id?'update':'insert')
+ });
+ const render=()=>{$('#setlist').innerHTML=keys.map((key,i)=>`<div class="credit">${esc(title(row(key)))} <button type="button" data-index="${i}">remove</button></div>`).join('')};
+ render();$('#enqueue').onclick=()=>{keys.push(f.elements.entry.value);render()};
+ $('#setlist').onclick=e=>{if(e.target.dataset.index){keys.splice(+e.target.dataset.index,1);render()}}
+}
+function review(key){
+ const x=S.reviews.find(x=>x.id===key),r=row(x.asset_id),p=x.payload;
+ if(!r)throw Error('The original recording is unavailable.');
+ const items=p.items||p.tags||p.suggestions||[];
+ let body=x.kind==='lyrics'?field('lyrics','Timed lyrics',p.syncedText||p.synced_text||p.text,'area')+(r.synced_lyrics?'<label class="check"><input type="checkbox" name="replace">Replace existing lyrics</label>':''):
+ x.kind==='era'?pick('era','Era',eraChoices())+pick('rel','Relationship',['secondary','primary']):
+ x.kind==='tags'?field('tags','Tags separated by commas',items.map(t=>t.name||t.value||t).join(', ')):
+ Object.entries(p).filter(([,v])=>v!=null&&typeof v!=='object').map(([k,v])=>field('meta_'+esc(k),k,v,typeof v==='number'?'number':'text','step="any"')).join('');
+ form('review '+x.kind,action('audition','play / pause',r.id)+`<details><summary>evidence</summary><pre>${esc(JSON.stringify({evidence:x.evidence,source:p},null,2))}</pre></details>`+body+pick('decision','Decision',['draft','reject','accept'])+field('note','Review note',x.review_note),async d=>{
+  const status={draft:'draft',reject:'rejected',accept:'accepted'}[d.decision],params={p_suggestion_id:key};
+  let args={},payload={...p};
+  if(x.kind==='lyrics'){
+   payload.syncedText=d.lyrics;args={p_synced_text:d.lyrics,p_replace_existing:!!d.replace};
+   if(status==='accepted'&&(!d.lyrics.trim()||r.synced_lyrics&&!d.replace))throw Error('Check the lyrics and confirm replacement.')
+  }else if(x.kind==='tags'){
+   payload.items=d.tags.split(',').map(t=>t.trim()).filter(Boolean).map(name=>({...items.find(t=>t.name===name),name,category:items.find(t=>t.name===name)?.category||'style'}));args={p_tags:payload.items}
+  }else if(x.kind==='era'){payload.era_id=d.era;args={p_era_id:d.era,p_relationship:d.rel}}
+  else{for(const k in p)if('meta_'+k in d)payload[k]=typeof p[k]==='number'?+d['meta_'+k]:d['meta_'+k];args={p_values:payload}}
+  if(status==='accepted'&&x.status==='stale')throw Error('This analysis is stale. Recheck the source first.');
+  if(RELEASE){
+   checked(status==='accepted'?await db.rpc('accept_archive_'+x.kind,{...params,...args}):await db.rpc('review_archive_enrichment',{...params,p_status:status,p_payload:payload,p_note:d.note}));await load()
+  }else{
+   if(status==='accepted'){
+    if(x.kind==='lyrics')await save('rows',{id:r.id,synced_lyrics:d.lyrics},'update');
+    if(x.kind==='era')await addLinks([r.id],d.era);
+    if(x.kind==='audio_metadata')await save('meta',{asset_id:r.id,...Object.fromEntries(Object.entries(payload).map(([k,v])=>[k.replace(/[A-Z]/g,c=>'_'+c.toLowerCase()),v]))});
+    if(x.kind==='tags')for(const item of payload.items){
+     let tag=S.tags.find(t=>t.slug===slug(item.name));if(!tag){tag={...item,slug:slug(item.name),id:crypto.randomUUID()};await save('tags',tag)}
+     await save('joins',{asset_id:r.id,tag_id:tag.id})
+    }
+   }
+   await save('reviews',{id:key,payload,status,review_note:d.note},'update')
+  }
+ })
+}
+export const tools={
+ ...importTools,proof,markLine,edit:id=>editItem(id),create:type=>editItem('',type),revision:id=>editItem('','audio',row(id)),newEra:()=>editEra(''),editEra,
+ newEntry(){dialog('create',`<div class="menu">${[['audio','recording'],['text','note'],['image','photograph'],['live','performance'],['video','film']].map(([t,label])=>action('create',label,t)).join('')}${action('newEra','era')}${link('studio/import','BandLab import')}</div>`)},
+ remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
+ discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),
+ password:()=>go('password'),review,bulk:organize,
+ folder:()=>form('new folder',field('path','Folder path','','text','required'),d=>save('folders',{path:d.path.trim()},'insert')),
+ selectBatch(){const rows=filtered(),all=rows.every(r=>selected.has(r.id));for(const r of rows)all?selected.delete(r.id):selected.add(r.id);list()},
+ show:queueEditor,
+ rehearse(id){const keys=S.premieres.find(s=>s.id===id).queue.map(x=>x.key).filter(k=>playable(row(k))&&!row(k)._private);if(!keys.length)throw Error('No available recordings.');return start(row(keys[0]),keys)},
+ audition(id){return P.id===id?commands.toggle():start(row(id),[id])},
+ private(id){
+  const r=row(id)||{};form('private rehearsal',field('title','Title',r.title,'text','required')+field('notes','Private notes',r.notes,'area')+(id?'':field('file','Recording','','file','accept="audio/*,video/*" required')),async d=>{
+   const x={id:id||crypto.randomUUID(),title:d.title,notes:d.notes};if(!id){x.type=d.file.type.split('/')[0];x.storage_path=await upload(d.file,'rehearsals','private-live-assets')}
+   await save('private',x,id?'update':'insert')
+  })
+ },
+ broadcast(){
+  const r=row(P.id);if(!r||r._private)throw Error('Play a public recording first.');
+  confirmChange('broadcast current recording','Share the current position of “'+title(r)+'” with the room? Use update after changing tracks.',async()=>{
+   if(P.id!==r.id)throw Error('The track changed. Try again.');
+   await save('shows',{room_id:'main',is_live:true,asset_key:r.id,title:title(r),type:r.type,position:media.currentTime,playing:!media.paused,updated_at:new Date().toISOString()});return 'live'
+  },'broadcast')
+ },
+ endShow:()=>confirmChange('end broadcast','Stop the public broadcast?',()=>save('shows',{room_id:'main',is_live:false,playing:false,updated_at:new Date().toISOString()})),
+ announce:()=>form('announcement',field('message','Room message','','text','required'),d=>save('announcements',{id:crypto.randomUUID(),message:d.message,is_pinned:true},'insert')),
+ pin:id=>save('announcements',{id,is_pinned:!S.announcements.find(a=>a.id===id).is_pinned},'update').then(refresh),
+ unban:user_token=>save('bans',{user_token},'delete').then(refresh)
+};

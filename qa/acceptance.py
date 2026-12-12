@@ -1,0 +1,110 @@
+from before import *
+import wave,io,math,struct,hashlib
+from PIL import Image,ImageDraw
+from playwright.sync_api import expect
+url=server(root/'dist')
+buff=io.BytesIO()
+with wave.open(buff,'wb') as f:
+ f.setparams((1,2,8000,0,'NONE',''))
+ f.writeframes(b''.join(struct.pack('<h',int(1200*math.sin(i*.15))) for i in range(8000))*90)
+audio=buff.getvalue()
+im=Image.new('RGB',(1024,700),'#c49c6c')
+draw=ImageDraw.Draw(im)
+for i in range(700):draw.line((0,i,1024,i),fill=(86+i//5,102+i//10,133-i//11))
+draw.ellipse((290,270,470,450),fill='#feeba8')
+draw.polygon([(0,500),(550,380),(1024,535),(1024,700),(0,700)],fill='#253239')
+img=io.BytesIO();im.save(img,format='PNG')
+def intercept(r):
+ u=r.request.url
+ if u.startswith(url):return r.continue_()
+ if u.startswith('https://cdn.jsdelivr.net/'):return r.fulfill(path=str(root/'qa/fake.js'),content_type='application/javascript')
+ if u.startswith('https://fixture.test/photo'):return r.fulfill(body=img.getvalue(),content_type='image/png')
+ if u.startswith('https://fixture.test/'):
+  h=r.request.headers.get('range','');start=int(re.search(r'(\d+)-',h)[1]) if h else 0
+  return r.fulfill(status=206 if h else 200,body=audio[start:],content_type='audio/wav',headers={'Accept-Ranges':'bytes','Content-Range':f'bytes {start}-{len(audio)-1}/{len(audio)}'})
+ return r.abort()
+errors=[]
+def wait(p,js):
+ for _ in range(60):
+  if p.evaluate(js):return
+  p.wait_for_timeout(80)
+ raise Exception((js,errors,p.locator('#notice').text_content()))
+def visit(p,route):
+ p.evaluate('h=>location.hash=h',route)
+ p.wait_for_timeout(135)
+ assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('overflow',route,p.viewport_size)
+def run(b,phone=False):
+ p=b.new_page(viewport={'width':390,'height':844} if phone else {'width':1366,'height':864},has_touch=phone,is_mobile=phone)
+ p.set_default_timeout(4500)
+ p.route('**/*',intercept)
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.goto(url+'/?staff#home')
+ L=p.locator
+ def shotpage(name):shot(p,('phone-' if phone else 'after-')+name)
+ def click(x):L(x).first.click()
+ def save():click('#editor .commit .primary');expect(L('dialog')).not_to_be_visible()
+ expect(L('.cover')).to_be_visible();shotpage('home')
+ for route in ['item/photo','item/note']:
+  visit(p,route);assert not L('#deck').is_visible()
+ visit(p,'home');click('.foreword .primary')
+ wait(p,"!document.querySelector('video').paused && document.querySelector('video').currentTime>0")
+ assert L('video,audio').count()==1
+ v=L('video')
+ for route in ['item/photo','item/note','songs','item/two','eras','era/era','timeline','live','gallery','notes','playing','playing/lyrics','playing/queue','playing/versions']:
+  visit(p,route);shotpage(route.replace('/','-'))
+  assert v.evaluate("v=>!v.paused&&v.currentSrc.endsWith('/two')"),route
+  if phone and 'playing' not in route:assert L('#deck').bounding_box()['y']+70<=L('nav').bounding_box()['y']+.5
+ click('[data-do=switchVersion][data-id=one]')
+ wait(p,"document.querySelector('video').currentSrc.endsWith('/one')&&!document.querySelector('video').paused")
+ click('[data-do=toggle]');assert v.evaluate('v=>v.paused')
+ click('[data-do=toggle]');wait(p,"!document.querySelector('video').paused")
+ visit(p,'item/photo');p.keyboard.press('ArrowRight');expect(L('.caption h1')).to_have_text('nightfall')
+ click('[data-do=stop]');assert not L('#deck').is_visible()
+ visit(p,'songs');L('#q').fill('abundance');expect(L('.track')).to_have_count(1)
+ L('#kind').select_option('notes');expect(L('.blank')).to_be_visible()
+ visit(p,'studio');shotpage('studio')
+ click('[data-do=newEntry]');click('[data-do=create][data-id=text]');L('[name=title]').fill('Proof');L('[name=text_content]').fill('Draft copy')
+ shotpage('editor');click('[data-do=proof]');expect(L('#proof')).to_be_visible();click('#proof button');save()
+ expect(L('.prose')).to_have_text('Draft copy');p.reload();expect(L('.prose')).to_have_text('Draft copy')
+ click('[data-do=edit]');L('[name=text_content]').fill('Revised');save();expect(L('.prose')).to_have_text('Revised')
+ visit(p,'studio/eras');click('[data-do=newEra]');L('[name=name]').fill('Paper')
+ click('details:has([name=banner]) summary')
+ L('[name=banner]').set_input_files({'name':'banner.png','mimeType':'image/png','buffer':img.getvalue()})
+ L('[name=x]').evaluate("e=>{e.value=23;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+ shotpage('banner');save()
+ expect(L('.banner img')).to_be_visible();assert L('.banner').evaluate("e=>e.style.getPropertyValue('--x')")=='23%'
+ visit(p,'studio/shows');click('[data-do=show]');L('[name=title]').fill('Test show');click('#enqueue');save();expect(L('[data-do=rehearse]')).to_be_visible()
+ visit(p,'studio/review');click('[data-do=review]');L('[name=decision]').select_option('accept');save()
+ visit(p,'item/three');expect(L('#lines')).to_contain_text('Check the recording')
+ visit(p,'studio/import');shotpage('import')
+ if not phone:
+  base=root/'local-proof'/'backup'
+  files=base/'id';files.mkdir(exist_ok=True,parents=True)
+  sha=hashlib.sha256(audio).hexdigest();(files/'a.wav').write_bytes(audio)
+  rev=dict(revisionId='new-id',sha256=sha,revisionNumber=1,finalFilename='a.wav')
+  (files/'manifest.json').write_text(json.dumps(dict(projectTitle='Imported song',bandLabProjectId='p',revisions=[rev,rev])))
+  (base/'akrasia_r2_catalog.json').write_text(json.dumps(dict(objects=[dict(rev,projectId='p',status='uploaded',size=len(audio),mediaUrl='https://akrasia-media.angelyzyy.workers.dev/audio/bandlab/p/a.wav')])))
+  L('#backup').set_input_files(str(base));expect(L('#scan')).to_contain_text('1 new')
+  click('[data-do=syncBackup]');expect(L('#outcome')).to_contain_text('1 of 1 saved')
+  expect(L('#scan')).to_contain_text('1 unchanged')
+  visit(p,'studio');L('#find').fill('Imported song');expect(L('.workrow')).to_have_count(1)
+  click('.workrow [data-do=more]');click('[data-do=remove]');save();expect(L('.workrow')).to_have_count(0)
+ assert not p.evaluate('window.writes')
+ visit(p,'studio/settings');click('[data-do=logout]');expect(L('.cover')).to_be_visible()
+ visit(p,'studio');expect(L('#auth')).to_be_visible()
+ print('PASSED',p.viewport_size,flush=True)
+ p.close()
+with sync_playwright() as pw:
+ b=pw.chromium.launch()
+ run(b);run(b,True)
+ p=b.new_page(viewport={'width':320,'height':700});p.route('**/*',intercept)
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ for search,selector in [('?denied#studio','#auth'),('?admin=1','#auth'),('?empty','.cover'),('?offline','.blank'),('?big#songs','.tracks'),('?staff&old#era/era','.banner')]:
+  p.goto(url+'/'+search);expect(p.locator(selector)).to_be_visible()
+  if 'big' in search:assert p.locator('.track').count()>1000
+  if 'old' in search:
+   p.locator('[data-do=editEra]').click();expect(p.locator('.warning')).to_be_visible();assert not p.locator('[name=banner]').count()
+   p.locator('[name=name]').fill('Older schema');p.locator('#editor .primary').click();expect(p.locator('.banner h1')).to_have_text('Older schema')
+ assert not errors,errors
+ print('PASSED roles, offline, empty, pagination and old schema')
+ b.close()

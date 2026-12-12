@@ -75,7 +75,7 @@ const actions={
   const email=$('[name=email]');if(!email.reportValidity())return;
   checked(await db.auth.resetPasswordForEmail(email.value,{redirectTo:location.origin+'/?recover=1'}));toast('Check your email for a recovery link.')
  },
- retry(){return boot()}
+ retry(){if(!window.supabase)return location.reload();return boot()}
 };
 document.addEventListener('click',async e=>{
  const a=e.target.closest('a'),b=e.target.closest('[data-do]');
