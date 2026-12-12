@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const root = process.cwd();
 const mapPath = path.join(root, 'assets', 'data', 'bandlab-covers.json');
-const backupRoot = path.join(root, 'bandlab downloading', 'BandLab Backup');
+const backupRoot = process.env.AKRASIA_BACKUP || path.join(root, 'bandlab downloading', 'BandLab Backup');
 const shouldFix = process.argv.includes('--fix');
 const shouldCheckRemote = process.argv.includes('--remote');
 const payload = JSON.parse(fs.readFileSync(mapPath, 'utf8').replace(/^\uFEFF/, ''));

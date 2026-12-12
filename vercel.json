@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node scripts/build-deploy.mjs",
+  "buildCommand": "node scripts/build-edition.mjs",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false

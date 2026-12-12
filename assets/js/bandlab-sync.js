@@ -426,7 +426,7 @@
         ['project-version',item.projectId ? byProjectVersion.get(`${item.projectId}:${version}`) : null],
         ['filename-version',byFileVersion.get(`${item.filename.toLowerCase()}:${version}`)],
         ['title-version',byTitleVersion.get(`${item.archiveTitle.toLocaleLowerCase()}:${version}`)],
-        ['source-title-version',byTitleVersion.get(`${item.projectTitle.toLocaleLowerCase()}:${version}`)],
+        ['source-title-version',byTitleVersion.get(`${(item.projectTitle || item.archiveTitle || '').toLocaleLowerCase()}:${version}`)],
         ['unique-date-version',dateVersionKey && sourceDateVersionCounts.get(dateVersionKey) === 1 ? byDateVersion.get(dateVersionKey) : null]
       ];
       var match = candidates.find(([kind,row]) => {
@@ -442,14 +442,14 @@
         byProjectVersion.get(`${item.projectId}:${version}`) === null ||
         byFileVersion.get(`${item.filename.toLowerCase()}:${version}`) === null ||
         byTitleVersion.get(`${item.archiveTitle.toLocaleLowerCase()}:${version}`) === null ||
-        byTitleVersion.get(`${item.projectTitle.toLocaleLowerCase()}:${version}`) === null;
+        byTitleVersion.get(`${(item.projectTitle || item.archiveTitle || '').toLocaleLowerCase()}:${version}`) === null;
       if(!existing) item.status = ambiguous ? 'conflict' : 'new';
       else if(item.matchKind !== 'revision') item.status = 'conflict';
       else {
         var existingSha = String(existing.getAttribute('data-source-sha256') || '').toUpperCase();
         var sourceProject = existing.getAttribute('data-source-project-id');
         item.audioDiffers = Boolean(item.sha256 && existingSha && item.sha256 !== existingSha);
-        item.status = item.projectId && sourceProject && sourceProject !== item.projectId ? 'conflict' : 'unchanged';
+        item.status = item.audioDiffers || (item.projectId && sourceProject && sourceProject !== item.projectId) ? 'conflict' : 'unchanged';
       }
       item.analysisSyncNeeded = Boolean(item.analysis && typeof bandlabAnalysisNeedsSync === 'function' && bandlabAnalysisNeedsSync(item));
     });

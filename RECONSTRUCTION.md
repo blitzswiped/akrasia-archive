@@ -4,7 +4,7 @@ Base 0146338 (akrasia-archive-update), plus 93b2614 (deployed PC differences). B
 ## Progress
 - [x] Read both Git trees, compare the local release, catalog original surfaces, capture the old listener and administrator with fabricated records and networking blocked. This is a role simulation, not a live admin session.
 - [x] Check SQL, provenance and media paths, auth, player lifetime and failure states.
-- [ ] Replace shell, viewer selection and listening transport.
+- [x] Replace shell, viewer selection and listening transport.
 - [ ] Build exhibitions, session timeline, live and workspace with contextual editing.
 - [ ] Validate preview behavior with fake writes, inspect desktop and phone, compare before and after.
 - [ ] Deploy an isolated preview, record verification boundaries and rollback.

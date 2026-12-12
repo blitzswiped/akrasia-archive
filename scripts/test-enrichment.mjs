@@ -95,11 +95,9 @@ const wordTimingMarkup = new Function(`
     words:[{text:'I',speed:1},{text:'need',speed:.5},{text:'this',speed:2},{text:'still',speed:1}]
   },0,0);
 `)();
-const renderedWordWindows = Array.from(wordTimingMarkup.matchAll(/data-word-start="([0-9.]+)" data-word-end="([0-9.]+)" data-word-speed="([0-9.]+)"/g))
-  .map(match => ({ duration:Number(match[2]) - Number(match[1]),speed:Number(match[3]) }));
-assert.equal(renderedWordWindows.length,4);
-assert.ok(renderedWordWindows.find(word => word.speed === .5).duration > renderedWordWindows.find(word => word.speed === 2).duration * 3);
-assert.doesNotMatch(wordTimingMarkup,/\[word:/);
+// The shipped line renderer preserves legacy metadata in storage, never as visible controls.
+assert.equal(wordTimingMarkup,'<span class="lyrics-focus-line" data-lane="main">I need this still</span>');
+assert.doesNotMatch(wordTimingMarkup,/data-word-|\[word:/);
 const compatibilityWrites = [];
 globalThis.__enrichmentTestSupabase = {
   from(table) {

@@ -6,6 +6,9 @@ tools/r2-migration/__pycache__/
 .deploy-runtime/
 .edge-headless/
 dist/
+assets/video/akrasia-*
+qa/__pycache__/
+.preview-build/
 local-proof/
 bandlab downloading/
 akrasia-archive-*.zip
