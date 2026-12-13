@@ -1,6 +1,6 @@
 # akrasia / archive — second creative checkpoint
 
-**The original visual foundation is approved. The refinements below await review.** This is the same isolated `direction/ink` preview, built from checkpoint `6d2ba35`. The earlier application at `reconstruction/field-notes` and the production entry point are unchanged.
+**Approved December 13, 2026.** Angel approved the entrance, navigation, cover color treatment and discovery. The player now reveals undistorted art on playback. Choosing Original or Ink persists by browser. Covers keep their native aspect ratio. The archive app can adopt this direction on the isolated preview branch. This is the same isolated `direction/ink` preview, built from checkpoint `6d2ba35`. The earlier application at `reconstruction/field-notes` and the production entry point are unchanged.
 
 ## Try it
 

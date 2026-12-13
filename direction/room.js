@@ -48,7 +48,7 @@ const empty=(text,inner='')=>`<div class="empty"><p>${esc(text)}</p>${inner}</di
 function cover(item,cls=''){
  const pic=skin(item).cover;
  const bars=selected(item).peaks;
- return `<span class="cover ${cls}" data-work="${esc(item.id)}">${pic?`<img alt="" src="${pic}" draggable="false"/>`:`<svg viewBox="0 0 100 100" aria-hidden="true">${bars.filter((_,i)=>i%5===0).map((y,i)=>`<path d="M${6+i*2} ${50-y/3}v${y*2/3}" stroke="currentColor"/>`).join('')}</svg>`}</span>`
+ return `<span class="cover ${cls}" data-work="${esc(item.id)}">${pic?`<img alt="" src="${esc(pic)}" draggable="false"/>`:`<svg viewBox="0 0 100 100" aria-hidden="true">${bars.filter((_,i)=>i%5===0).map((y,i)=>`<path d="M${6+i*2} ${50-y/3}v${y*2/3}" stroke="currentColor"/>`).join('')}</svg>`}</span>`
 }
 function headline(text,tag='h1'){
  const n=Math.max(1,Math.min(2.65,Math.max(...text.split(' ').map(t=>t.length/7),text.length/15)));
@@ -86,12 +86,30 @@ function era(){
   ${btn('takes','all versions','explore all versions '+glyph('out',16),item.id,'under')}${ui.admin?ib('edit','edit recording','edit',item.id,17):''}</div></section>`
  }).join('')}</section></article>`
 }
+const artKey='akrasia.cover.preference.v1';
+let artMode='';
+try{artMode=localStorage.getItem(artKey)||''}catch{}
+function artSwitch(item){
+ if(!skin(item).cover)return micro('now playing');
+ return `<div class="artSwitch" role="group" aria-label="artwork view">${btn('viewArt','original',undefined,'original')}<span aria-hidden="true">/</span>${btn('viewArt','ink',undefined,'ink')}</div>`
+}
+function sleeve(item){
+ const src=skin(item).cover;
+ return src?`<div class="sleeve">${btn('art','enlarge original artwork',`<img alt="${esc(title(item))} cover" src="${esc(src)}" draggable="false">`,item.id)}</div>`:''
+}
+function syncArtwork(){
+ const art=$('.sleeve'),show=!!art&&(artMode==='original'||artMode!=='ink'&&player.heard);
+ document.body.classList.toggle('showOriginal',!!show);
+ if(!art)return;
+ art.inert=!show;
+ for(const b of $$('.artSwitch button'))b.setAttribute('aria-pressed',String((b.dataset.key==='original')===!!show))
+}
 function playing(){
  const item=player.item;
  if(!item)return empty('Choose a recording to listen.',`<a href="#songs">browse songs ${glyph('right',18)}</a>`);
  const v=player.v;
- return `<section class="listening"><div class="playerTop">${btn('min','minimize',glyph('down',23)+' minimize','','under')}${micro('now playing')}${ib('edit','edit this recording','edit',item.id,18)}</div>
- <div class="controls">
+ return `<section class="listening"><div class="playerTop">${btn('min','minimize',glyph('down',23)+' minimize','','under')}${artSwitch(item)}${ib('edit','edit this recording','edit',item.id,18)}</div>
+ ${sleeve(item)}<div class="controls">
  <div class="kicker">${dots}${micro('angel   /   '+when(v.date))}</div>
  ${headline(title(item))}
  <div class="spread">
@@ -133,7 +151,7 @@ function tick(){
 }
 function state(){
  document.body.classList.toggle('running',!A.paused);
- syncPigment();
+ syncPigment();syncArtwork();
  $$('[data-cmd=sample]').forEach(el=>{
   const [item,v]=splitKey(el.dataset.key);
   const active=isPlaying(item)&&player.v===v;
@@ -230,6 +248,7 @@ function navigatePlayer(){
 function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
  const ticket=++player.ticket;
  const swap=player.item===item;
+ if(!swap)player.heard=false;
  A.pause();player.item=item;player.v=v;player.pending=true;player.error='';
  if(queue){
   if(queue!==player.list){
@@ -254,7 +273,12 @@ function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
   if(persist){
    const next=document.createElement('div');next.innerHTML=playing();
    main.classList.remove('enter','transfer');
-   $('.playerTop [data-cmd=edit]').dataset.key=item.id;
+   if(!swap){
+    $('.playerTop').replaceWith($('.playerTop',next));
+    $('.sleeve')?.remove();
+    const art=$('.sleeve',next);
+    if(art)persist.before(art)
+   }
    document.title=title(item)+' · '+signatureText();
    persist.replaceWith($('.controls',next));
    state();
@@ -277,7 +301,7 @@ function step(n,auto=false){
  const next=byId(q[(i+q.length)%q.length]);
  start(next,player.takes?.get(next.id)||newest(next),{open:false})
 }
-A.addEventListener('playing',()=>{player.pending=false;heard();state()});
+A.addEventListener('playing',()=>{player.pending=false;player.heard=true;heard();state()});
 A.addEventListener('pause',state);
 A.addEventListener('timeupdate',tick);A.addEventListener('durationchange',tick);
 A.addEventListener('ended',()=>step(1,true));
@@ -368,6 +392,11 @@ function editor(item){
  }
 }
 const commands={
+ viewArt(mode){
+  artMode=mode;
+  try{localStorage.setItem(artKey,mode)}catch{}
+  syncArtwork()
+ },
  listen:id=>playItem(byId(id)),open:id=>playItem(byId(id),false),
  collection:view=>navigateCollection(view,view==='calendar'?[...calendar.keys()].sort().at(-1):''),
  month(k){browse.year=k.slice(0,4);navigateCollection('calendar',k)},
