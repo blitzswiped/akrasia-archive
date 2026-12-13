@@ -1,17 +1,30 @@
-# akrasia / archive — creative direction checkpoint
+# akrasia / archive — second creative checkpoint
 
-**Awaiting Angel's approval.** This study lives on `direction/ink`. It leaves the previous build at `reconstruction/field-notes` (`cb021c1`) and its production entry point untouched. No hosted release, schema change, upload or production write has been made for this study.
+**The original visual foundation is approved. The refinements below await review.** This is the same isolated `direction/ink` preview, built from checkpoint `6d2ba35`. The earlier application at `reconstruction/field-notes` and the production entry point are unchanged.
 
-## Try the study
+## Try it
 
-On the archive PC, double-click [Open-Ink.cmd](../Open-Ink.cmd) or open [Akrasia-Ink.html](../local-proof/Akrasia-Ink.html) directly in Edge or Chrome. The file uses the original local recording paths. Keep the HTML and proof files private. A local web session and a directly opened file have separate browser drafts.
+Open [Akrasia-Ink.html](../local-proof/Akrasia-Ink.html) on the archive PC with Edge or Chrome. [Open-Ink.cmd](../Open-Ink.cmd) launches the same file. Keep these proofs private. They use the real backup, including paths to unpublished recordings. Drafts and recent listening are local to the browser and origin.
 
-1. Start **unlock**. Seek into the recording. Open **v17 of 17** and choose **v7**. Compare that phrase at the same playback time. A shorter take starts from the beginning if the chosen moment falls outside it.
-2. Minimize. Select another cover to look around while the first song continues. Use the dock to return to what you hear. The arrow keys or a horizontal swipe change the featured work.
-3. Open **songs**, search with **/** and use the filters. Choose a title to inspect it or press its play button to listen. Try the version picker or queue from the recording.
-4. Open **eras**. Hear the earliest take in **before akrasia**, then scroll to explore the two recordings in context.
-5. In the player, use the pencil to change a title, credits, notes, cover or lyrics. **Save preview** stores the draft locally. Reopen the pencil and choose **discard draft** to restore the original. Lyrics accept plain text and optional `[mm:ss]` lines.
-6. Use the top-right menu to reduce motion. Device-level reduced motion takes priority. Escape closes the current inspector or minimizes playback. Space toggles playback outside other controls.
+1. Explore the four prints with a pointer, Tab, the left and right keys or a swipe. Choose a title to open the recording. Hover alone is silent. The composition uses UCLA, unlock, how much? and saving. The year, activity marks and totals come from the manifest dates. The four art choices are curated.
+2. Choose **may** on the lower edge. Its 236 takes appear grouped by song. Open a version count to hear what was recorded in that month. On phones use the row menu. You can also open the full version history.
+3. Use the **akrasia / archive** signature to move between scenes. In **songs → discover**, compare the first and latest takes of “a train let me down” at the same elapsed time. A shorter recording starts from zero if it ends before the chosen moment. The controls remain in place. Open the dock for full listening.
+4. Choose **all songs** for the A–Z index. Use **/** and type **unlock v7** to locate that take from any month. Enter opens it paused. Search also understands **version 7** or **#7**. The most recent plays stay on this device and can be cleared.
+5. Open the pencil during playback to try a private draft. **Save preview** and **discard draft** affect only this browser. Escape closes panels or minimizes playback. Reduced motion is available from the signature.
+
+## Second review
+
+- [x] Replace the top navigation bar and single-song entrance. Preserve the listening visual language, menu access, mini player, waveform, revision chooser, exhibition and local editing.
+- [x] Derive a daily activity strip from the 1,139 version dates, group sessions under songs and expose a direct version search. Keep the whole index available. The full song index is grouped by initial on request.
+- [x] Give the artwork separate ink layers that respond to the visitor. Keep the anchors stable as the prints move. Respond to playback using the precomputed envelope without creating another audio stream.
+- [x] Compare portrait and desktop output. Correct a print intercepting index clicks, a filter control sitting behind the view switcher and a search that stayed confined to the previously selected month.
+- [ ] Get Angel’s review of the revised preview before starting the rest of the reconstruction. Continue with the existing inventory. No production release is authorized.
+
+[Desktop](../local-proof/Collection-1440.jpg) · [Phone](../local-proof/Collection-390.jpg) · [Silent walkthrough](../local-proof/Akrasia-Collection.mp4) · [Previous entrance](../local-proof/ink-1440-home.jpg)
+
+Run `python qa/collection.py` to exercise the calendar, focused artwork, version search, first-to-latest playback, letter navigation, all 186 songs, restored scroll and recent listening. The revised `qa/ink.py`, `qa/ink_checks.py` and `qa/ink_motion.py` cover playback, layout, accessibility, editor and interaction capture. The evidence below records the original checkpoint. No live service or personal phone was used in either review.
+
+## First checkpoint at 6d2ba35
 
 ## What changed
 
@@ -30,7 +43,7 @@ This entrance begins inside a recording. Six selected works lead into the full c
 - [x] Demonstrate an editor, image validation, save feedback and confirmed discard, all local. The pencil is visible in this private study to facilitate evaluation. It cannot edit the real archive.
 - [x] Retain the licensed local font, recording identity, original files and the earlier direct path to version selection. Retire orange UI, the illustrated CD and generic tile layout from this study. No old application bundle loads into it.
 - [x] Inspect desktop, portrait, landscape and tablet output. Refine letter spacing, contrast and horizontal layouts. Correct stale edit targets after Next and restore the previous list position when minimizing.
-- [ ] Obtain creative approval before the rest of the rollout.
+- [x] Obtain approval of the initial visual foundation. Further review requested for discovery, navigation and organic interactions.
 - [ ] After approval, adapt the production data interface and authentication, complete the other eras, banner tools, Live, notes, photographs, timeline, Song Worlds and remaining studio, import, settings and error flows. Revisit the full inventory and cross-browser release checks. Keep production promotion separate.
 
 ## Evidence

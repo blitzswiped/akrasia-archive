@@ -29,11 +29,12 @@ def test(b,w,h,target=url):
   return round(box['y']+box['height'])
  p.goto(target)
  check('home')
- expect(L('#paper canvas')).to_have_count(1)
+ expect(L('.printed')).to_have_count(4)
  assert p.evaluate('document.getAnimations().length')==0
+ bottom=[safe('.months')]
+ click('.point1');act('listen');check('playing');live()
+ expect(L('#paper canvas')).to_have_count(1)
  canvas=L('#paper canvas').element_handle()
- bottom=[safe('.covers')]
- act('listen');check('playing');live()
  bottom.append(safe('.secondary'))
  act('listen');expect(L('audio')).to_have_js_property('paused',True)
  L('.scrub').press('Home')
@@ -49,16 +50,18 @@ def test(b,w,h,target=url):
  act('listen');live()
  act('min');check('home')
  assert L('#dock').is_visible()
- bottom.append(safe('.covers')-round(L('#dock').bounding_box()['y']))
+ bottom.append(safe('.months')-round(L('#dock').bounding_box()['y']))
  assert bottom[0]<=h+1 and bottom[1]<=h+1 and bottom[2]<=0,(w,bottom)
  click('nav a[href="#songs"]');check('songs')
  assert audio()['t']>time0 and not audio()['paused']
  L('#search').fill('nothing-here-abcxyz');expect(L('#result')).to_contain_text('No recordings')
- act('clear');click('[data-cmd=filter][data-key=early]');expect(L('.row')).to_have_count(2)
+ act('clear');click('[data-key=index]');click('.refine summary');click('[data-cmd=filter][data-key=early]');expect(L('.row')).to_have_count(2)
  L('#order').select_option('name')
- act('search');L('#search').fill('unlock')
+ act('search');L('#search').fill('unlock v7')
  expect(L('#result')).to_contain_text('unlock')
- click('nav a[href="#era"]');check('era')
+ expect(L('.row')).to_have_count(1)
+ expect(L('.rowTitle')).to_contain_text('v7')
+ act('menu');click('.routes a[href="#era"]');check('era')
  assert audio()['t']>time0 and not audio()['paused']
  click('#dock .now');check('playing')
  act('next')
@@ -92,7 +95,7 @@ def test(b,w,h,target=url):
  expect(L('.revSelect')).to_contain_text('v1 ')
  act('min');check('era');act('stop')
  assert audio()['paused']
- print(w,h,'ok, home/player lower edges and cover overlap relative to dock',bottom,flush=True)
+ print(w,h,'ok, home/player lower edges and calendar overlap relative to dock',bottom,flush=True)
  p.close()
 if __name__=='__main__':
  with sync_playwright() as pw:
@@ -105,7 +108,7 @@ if __name__=='__main__':
    for scene in ('home','playing'):
     expect(p.locator('body')).to_have_attribute('data-scene',scene)
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1 && document.documentElement.scrollHeight<=innerHeight+1')
-    if scene=='home':p.locator('.feature .start').tap()
+    if scene=='home':p.locator('.point1').tap()
    p.close()
    print('landscape',w,h,'ok')
   b.close()
