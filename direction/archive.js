@@ -3,7 +3,7 @@ import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydra
 
 import * as ink from './engine.js';
 import * as transport from './player.js';
-import {mediaURL,dateOf} from './store.js';
+import {mediaURL,dateOf,group} from './store.js';
 import {pages} from './exhibition.js';
 const {P,commands,start,stop,media}=transport;
 import {studio,tools,setupStudio} from './studio.js';
@@ -38,18 +38,29 @@ function before(target){
   }
   last=target
  }
- transport.index();
+ if(transport.index())void transport.covers().then(changed=>{if(changed)ink.refreshArt()});
  ink.ui.admin=S.admin;
  return k==='era'&&!id?'eras':(['home','songs','playing','live','password','studio'].includes(k)||Object.hasOwn(pages,k))?k:'missing'
+}
+function program(active,performances){
+ const r=active||performances[0];
+ if(!r)return `<div class="setList">${link('timeline','explore the timeline ↗','text')}</div>`;
+ return `<div class="setList">${ink.micro((active?'on air':'latest performance')+'  /  '+dateOf(r))}
+  <h2>${esc(title(r))}</h2>${r.notes?`<p>${esc(r.notes.slice(0,185))}</p>`:''}
+  <div class="actions">${active?'':btn('play','play performance',r.id,'primary',icon('play',16)+' play performance')}${link('item/'+r.id,'view recording ↗','text')}</div>
+ </div>`
 }
 function page(k){
  const id=path()[1];
  let html;
- if((k==='home'||k==='songs')&&!ink.library.length)html=blank('No songs are available yet.',link('eras','explore eras'));
+ if(k==='home'&&!ink.library.length)html=blank('No songs are available yet.',link('eras','explore eras'));
  else if(['home','songs','playing'].includes(k))return;
  else if(k==='password'&&!RELEASE)html=blank('Account changes are disabled in this preview.',link('studio','return to studio'));
  else if(k==='studio'||k==='password')html=k==='studio'&&S.admin?studio(id):auth(k==='password');
- else if(k==='live')html=live();
+ else if(k==='live'){
+  const films=S.rows.filter(r=>r.type==='video'&&!isLive(r));
+  html=live(program)+(films.length?'<div class="rule"><h2>films</h2></div>'+films.map(r=>link('item/'+r.id,title(r),'text')).join(''):'')
+ }
  else html=Object.hasOwn(pages,k)?pages[k](id):blank('Page unavailable.',link('home','return home'));
  return `<div class="archivePage">${html}</div>`
 }
@@ -59,9 +70,18 @@ function after(k){
  if(k==='studio'&&S.admin)setupStudio(id);
  if(k==='live')enter();
  if(k==='item'&&row(id)?.type==='text'&&!row(id).text_content&&row(id).storage_path)readFile(row(id));
- if(k==='era'){
-  const item=ink.library.find(x=>x.cover&&x.versions.some(v=>v.record._eras.some(e=>e.id===id)));
-  if(item)ink.painting.show(item)
+ if(k==='era'||k==='live'){
+  const item=k==='live'?S.rows.filter(isLive).map(r=>transport.takeFor(r.id)?.item).find(x=>x?.cover):ink.library.find(x=>x.cover&&x.versions.some(v=>v.record._eras.some(e=>e.id===id)));
+  document.body.classList.toggle('hasInk',!!item);
+  if(item)ink.painting.show(ink.skin(item))
+ }
+ if(k==='item'&&row(id)?.type==='audio'&&group(row(id)).length>1){
+  const versions=group(row(id));
+  const actions=$('.record .actions');
+  actions?.insertAdjacentHTML('beforeend',btn('compareVersions','compare versions',id,'text'));
+  const controls=document.createElement('div');
+  controls.className='evolution';controls.innerHTML=`<div>${[versions.at(-1),versions[0]].map((v,i)=>btn('play',i?'latest take':'first take',v.id,'listenSide',icon('play',17)+`<span>${i?'latest take':'first take'}<small>${esc(v.version)} / ${esc(dateOf(v))}</small></span>`)).join('')}</div>`;
+  $('.record .two')?.after(controls)
  }
  if(k==='playing'&&P.id){
   if(id==='versions')ink.takes(ink.player.item);
@@ -84,6 +104,14 @@ ink.attach({
  tick:transport.tick,sync:transport.sync,before,page,after,previous:()=>previous,label,panel,
  permitted:cmd=>cmd==='studio'||(cmd==='edit'&&S.admin),
  earlyName:()=>S.eras[0]?.name,
+ related(text){
+  const terms=text.trim().toLowerCase().split(/\s+/);
+  const match=s=>terms.every(t=>s.toLowerCase().includes(t));
+  const others=[...S.eras.filter(e=>match([e.name,e.description,e.notes].join(' '))).map(e=>['era/'+e.id,e.name,'era']),
+    ...S.rows.filter(r=>(r.type!=='audio'||isLive(r))&&match(r._search)).map(r=>['item/'+r.id,title(r),sectionFor(r)])];
+  if(!others.length)return '';
+  return `<section class="relatedSearch">${ink.micro('elsewhere in the archive')}${others.map(([path,name,type])=>`<a href="#${esc(path)}"><span>${esc(name)}</span>${ink.micro(type)}${ink.glyph('out',18)}</a>`).join('')}</section>`
+ },
  door(){
   const era=S.eras[0];if(!era)return '';
   const first=ink.library.find(item=>item.versions.some(v=>v.record._eras.includes(era)));
@@ -122,13 +150,17 @@ function options(id){
 const actions={
 
  ...commands,...roomActions,close,settings,more:options,
+ compareVersions(id){const entry=transport.takeFor(id);if(entry)ink.takes(entry.item)},
  historyClear(){prefs('history',[]);ink.browse.recent=[];try{localStorage.removeItem(ink.historyKey)}catch{}close();refresh();toast('History cleared')},
  async share(id){await navigator.clipboard.writeText(location.origin+location.pathname+'#item/'+encodeURIComponent(id));toast('Link copied')},
 
  catalog(){go('songs')},search(){ink.commands.search()},clear(){ink.commands.clear()},
  year(id){document.getElementById('y'+id)?.scrollIntoView()},
  playEra(id){
-  const used=new Set(),rows=S.rows.filter(r=>playable(r)&&r._eras.some(e=>e.id===id)&&!used.has(groupKey(r))&&used.add(groupKey(r)));
+  const byProject=new Map();
+  const ordered=S.rows.filter(r=>playable(r)&&r._eras.some(e=>e.id===id)).sort((a,b)=>dateOf(a).localeCompare(dateOf(b)));
+  for(const r of ordered)byProject.set(r.type==='audio'?groupKey(r):r.id,r);
+  const rows=[...byProject.values()];
   if(rows.length)return start(rows[0],rows.map(r=>r.id))
  },
  async logout(){stop();checked(await db.auth.signOut());go('home')},
@@ -173,7 +205,7 @@ document.addEventListener('submit',async e=>{
 });
 
 document.addEventListener('change',e=>{
- if(e.target.dataset.pref){prefs(e.target.dataset.pref,e.target.checked);document.documentElement.classList.toggle('still',!!prefs('still'))}
+ if(e.target.dataset.pref){prefs(e.target.dataset.pref,e.target.checked);document.documentElement.classList.toggle('still',!!prefs('still'));ink.painting.settle()}
 });
 document.addEventListener('keydown',e=>{
 
@@ -199,9 +231,6 @@ async function boot(){
   if(db)await load();else await connect(boot);
   if(!location.hash&&initial.has('admin'))history.replaceState(null,'','#studio');
 
-  if(!S.ready)return;
-  transport.index();
-  await transport.covers();
   if(!S.ready)return;
   opened=true;ink.render();
  }catch(e){

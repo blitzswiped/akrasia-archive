@@ -4,7 +4,7 @@ import sys,webbrowser,http.server,threading,functools,io,struct,wave,math,shutil
 root=Path(__file__).resolve().parents[1]
 real=root/'dist'
 sample=root/'.preview-build'/'listening-sample'
-def build_demo():
+def build_demo(real=real,sample=sample,ink=False):
  sample.mkdir(exist_ok=True,parents=True)
  for f in real.iterdir():
   if f.name not in ('config.js','covers.json','index.html') and f.is_file():shutil.copyfile(f,sample/f.name)
@@ -15,6 +15,13 @@ def build_demo():
  page=page.replace('<body>',"""<body><div style="display:flex;justify-content:center;gap:14px;background:#272621;color:white;font-size:14px;padding:8px;flex-wrap:wrap">Sample archive · test audio <a href="/?staff#studio" style="text-decoration:underline">try studio</a><a href="/" style="text-decoration:underline">visitor view</a></div>""")
  (sample/'index.html').write_text(page,'utf8')
  fake=(root/'qa/fake.js').read_text('utf8').replace("'https://fixture.test/'+id","""location.origin+'/'+(id.startsWith('photo')?id+'.svg':['one','two'].includes(id)?id+'.wav':'three.wav')""")
+ if ink:
+  page=page.replace('<title>akrasia / archive</title>','<title>Akrasia · sample studio</title>')
+  page=page.replace('<body data-scene="home">','<body data-scene="home"><div class="sample">sample archive · test audio · edits stay on this device</div>')
+  (sample/'index.html').write_text(page,'utf8')
+  fake=fake.replace("version:'v2'", "version:'v2',cover_url:location.origin+'/photo.svg'").replace("item('three','in abundance','audio','2025-12-16')","item('three','in abundance','audio','2025-12-16',{cover_url:location.origin+'/photo2.svg'})")
+  with (sample/'page.css').open('a',encoding='utf8') as css:
+   css.write('.sample{font:12px/1.3 monospace;text-align:center;background:#eee;color:#111;padding:6px}')
  (sample/'fixture.js').write_text(fake,'utf8')
  store=(sample/'store.js').read_text('utf8')
  (sample/'store.js').write_text(store.replace('export const safe=url=>',"""export const safe=url=>String(url).startsWith(location.origin+'/')||"""),'utf8')

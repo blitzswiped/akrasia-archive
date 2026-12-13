@@ -20,12 +20,12 @@ const past=()=>S.premieres.filter(x=>x.status==='ended').sort((a,b)=>b.starts_at
 const setKeys=s=>(s.queue||[]).filter(x=>x.source!=='private'&&publicTrack(x.key)).map(x=>x.key);
 const showTime=v=>esc(new Date(v).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}));
 const publicTrack=id=>{const r=row(id);return playable(r)&&!r._private?r:null};
-export function live(){
+export function live(program){
  const r=S.room,active=r.is_live&&publicTrack(r.asset_key);
  const performances=S.rows.filter(isLive).sort((a,b)=>dateOf(b).localeCompare(dateOf(a)));
  return `<section class="venue">
  <div class="bill"><div><small class="stamp">${r.is_live?'on air':'performance archive'}</small><h1>live</h1><p>${r.is_live?esc(r.live_notes||r.title):'Recordings from the stage and the rehearsal room.'}</p>
- ${active?btn('follow',following?'leave broadcast':'join broadcast',active.id,'primary'):''}${S.admin?link('studio/shows','manage shows ↗','text'):''}</div><div class="lights" aria-hidden="true"></div></div>
+ ${active?btn('follow',following?'leave broadcast':'join broadcast',active.id,'primary'):''}${S.admin?link('studio/shows','manage shows ↗','text'):''}</div>${program?program(active,performances):'<div class="lights" aria-hidden="true"></div>'}</div>
  ${r.countdown_target&&Date.parse(r.countdown_target)>Date.now()?`<p>Broadcast starts ${showTime(r.countdown_target)}</p>`:''}
  ${S.announcements.filter(a=>a.is_pinned).map(a=>`<p class="announce">${esc(a.message)}</p>`).join('')}
  ${shows().length?head('coming up')+shows().map(s=>`<article class="credit"><h3>${esc(s.title)}</h3><time>${showTime(s.starts_at)}</time>${S.admin?btn('show','edit',s.id,'text'):''}</article>`).join(''):''}

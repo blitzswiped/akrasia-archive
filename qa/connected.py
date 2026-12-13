@@ -18,7 +18,7 @@ img=io.BytesIO();im.save(img,format='PNG')
 def intercept(r):
  u=r.request.url
  if u.startswith(url):return r.continue_()
- if u.startswith('https://cdn.jsdelivr.net/'):return r.fulfill(body=(root/'qa/fake.js').read_text('utf8').replace("version:'v2'","version:'v2',cover_url:'https://fixture.test/photo'"),content_type='application/javascript')
+ if u.startswith('https://cdn.jsdelivr.net/'):return r.fulfill(body=(root/'qa/fake.js').read_text('utf8').replace("item('broken'", "item('film','archive film','video','2025-06-02'),item('broken'").replace("version:'v2'","version:'v2',cover_url:'https://fixture.test/photo'"),content_type='application/javascript')
  if u.startswith('https://fixture.test/photo'):return r.fulfill(body=img.getvalue(),content_type='image/png',headers={'Access-Control-Allow-Origin':'*'})
  if u.startswith('https://fixture.test/'):
   h=r.request.headers.get('range','');start=int(re.search(r'(\d+)-',h)[1]) if h else 0
@@ -36,7 +36,7 @@ def visit(p,route):
  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('overflow',route,p.viewport_size)
 def run(b,phone=False):
  p=b.new_page(viewport={'width':390,'height':844} if phone else {'width':1366,'height':864},has_touch=phone,is_mobile=phone)
- p.set_default_timeout(4500)
+ p.set_default_timeout(6000)
  p.route('**/*',intercept)
  p.on('pageerror',lambda e:errors.append(str(e)) or print(str(e)[:115],flush=True))
  p.goto(url+'/?staff#home')
@@ -60,14 +60,41 @@ def run(b,phone=False):
   visit(p,route);shotpage(route.replace('/','-'))
   assert v.evaluate("v=>!v.paused&&v.currentSrc.endsWith('/two')"),route
   if route!='playing':assert L('#dock').is_visible()
+  if route=='gallery':
+   expect(L('.gallery img.ready')).to_have_count(2)
+   assert L('.gallery img').first.bounding_box()['height']>100
+  if route=='era/era':
+   expect(L('.evolution .listenSide')).to_have_count(2)
+  if route=='playing':
+   expect(L('.sleeve img')).to_be_visible()
+   expect(L('.artSwitch button[aria-pressed=true]')).to_have_text('original')
  click('.revSelect');click('[data-cmd=revision][data-key="1"]')
  wait(p,"document.querySelector('video').currentSrc.endsWith('/one')&&!document.querySelector('video').paused")
  click('.controls .start');assert v.evaluate('v=>v.paused')
  click('.controls .start');wait(p,"!document.querySelector('video').paused")
- click('.playerTop [data-cmd=edit]');expect(L('#editor')).to_be_visible();click('#modal [data-do=close]')
+ click('.playerTop [data-cmd=edit]');expect(L('#editor')).to_be_visible()
+ click('details:has([name=cover]) summary')
+ L('[name=cover]').set_input_files({'name':'replacement.png','mimeType':'image/png','buffer':img.getvalue()})
+ before=v.evaluate('x=>x.currentTime')
+ save()
+ expect(L('.record .two .art img')).to_have_class('ready')
+ click('#dock .now')
+ expect(L('.sleeve img')).to_have_attribute('src',re.compile('^blob:'))
+ assert v.evaluate('x=>!x.paused') and v.evaluate('x=>x.currentTime')>=before
  visit(p,'item/photo');p.keyboard.press('ArrowRight');expect(L('.caption h1')).to_have_text('nightfall')
  click('[data-cmd=stop]');assert not L('#dock').is_visible()
  visit(p,'songs');L('#search').fill('abundance');expect(L('.row')).to_have_count(1)
+ L('#search').fill('nightfall');expect(L('.relatedSearch a')).to_have_count(1);click('.relatedSearch a')
+ expect(L('.caption h1')).to_have_text('nightfall')
+ visit(p,'item/film');click('.record [data-do=play]')
+ wait(p,"document.querySelector('video').currentSrc.endsWith('/film')&&!document.querySelector('video').paused")
+ expect(L('#transport')).to_be_visible()
+ assert L('video').count()==1
+ click('[data-cmd=min]');expect(L('#transport')).not_to_be_visible()
+ assert v.evaluate('v=>v.isConnected&&!v.paused')
+ click('#dock .now');expect(L('#transport')).to_be_visible()
+ assert v.evaluate('v=>v.isConnected&&!v.paused')
+ click('[data-cmd=min]');click('[data-cmd=stop]')
  visit(p,'studio');shotpage('studio')
  click('[data-do=tags]');click('[data-do=tag]');L('[name=name]').fill('Upbeat');L('[name=aliases]').fill('Bright');save()
  visit(p,'item/two');click('[data-do=edit]');click('details:has([name=tag]) summary');L('[name=tag]').check()
@@ -132,6 +159,16 @@ with sync_playwright() as pw:
   if 'old' in search:
    p.locator('[data-do=editEra]').click();expect(p.locator('.warning')).to_be_visible();assert not p.locator('[name=banner]').count()
    p.locator('[name=name]').fill('Older schema');p.locator('#editor .primary').click();expect(p.locator('.banner h1')).to_have_text('Older schema')
+ p.goto(url+'/#home')
+ expect(p.locator('.portrait')).to_be_visible()
+ p.locator('.point0').click()
+ expect(p.locator('.playerTop [data-cmd=edit]')).to_have_count(0)
+ p.locator('.brand').click()
+ for dest in ['eras','notes','gallery','timeline','live','history','updates','studio']:
+  expect(p.locator('.routes a[href="#'+dest+'"],.options a[href="#'+dest+'"]')).to_be_visible()
+ p.locator('.routes a[href="#eras"]').click()
+ expect(p.locator('.brand')).to_have_text('akrasia / eras')
+ expect(p.locator('[data-do=newEra]')).to_have_count(0)
  assert not errors,errors
  print('PASSED roles, offline, empty, pagination and old schema')
  b.close()

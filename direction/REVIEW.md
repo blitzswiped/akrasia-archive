@@ -24,7 +24,7 @@ Run `python qa/cover_color.py` for the section names, persistent wordmark, cover
 - [x] Derive a daily activity strip from the 1,139 version dates, group sessions under songs and expose a direct version search. Keep the whole index available. The full song index is grouped by initial on request.
 - [x] Give the artwork separate ink layers that respond to the visitor. Keep the anchors stable as the prints move. Respond to playback using the precomputed envelope without creating another audio stream.
 - [x] Compare portrait and desktop output. Correct a print intercepting index clicks, a filter control sitting behind the view switcher and a search that stayed confined to the previously selected month.
-- [ ] Get Angel’s review of the revised preview before starting the rest of the reconstruction. Continue with the existing inventory. No production release is authorized.
+- [x] Angel approved the revised direction on December 13. Continue with the existing inventory and keep production separate.
 
 [Desktop](../local-proof/Collection-1440.jpg) · [Phone](../local-proof/Collection-390.jpg) · [Silent walkthrough](../local-proof/Akrasia-Collection.mp4) · [Previous entrance](../local-proof/ink-1440-home.jpg)
 
@@ -50,7 +50,8 @@ This entrance begins inside a recording. Six selected works lead into the full c
 - [x] Retain the licensed local font, recording identity, original files and the earlier direct path to version selection. Retire orange UI, the illustrated CD and generic tile layout from this study. No old application bundle loads into it.
 - [x] Inspect desktop, portrait, landscape and tablet output. Refine letter spacing, contrast and horizontal layouts. Correct stale edit targets after Next and restore the previous list position when minimizing.
 - [x] Obtain approval of the initial visual foundation. Further review requested for discovery, navigation and organic interactions.
-- [ ] After approval, adapt the production data interface and authentication, complete the other eras, banner tools, Live, notes, photographs, timeline, Song Worlds and remaining studio, import, settings and error flows. Revisit the full inventory and cross-browser release checks. Keep production promotion separate.
+- [x] Connect Ink to the catalog and studio. Recheck eras, banners, Live, notes, photographs, timeline, recording history, imports, settings and error flows in a separate sample archive.
+- [ ] Verify signed-in staging, remote hosting, physical phone behavior and other browser engines. See [the connected preview report](../INK-QA.md).
 
 ## Evidence
 

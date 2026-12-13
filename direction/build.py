@@ -43,7 +43,7 @@ def build(server=False):
  data=json.dumps(records,separators=(',',':')).replace('<','\\u003c')
  layout=(src/'index.html').read_text('utf8')
  css='\n'.join((src/f).read_text('utf8') for f in ('space.css','collection.css','songs.css','reactions.css')).replace('TYPE_FILE',uri(root/'edition'/'type.woff2','font/woff2'))
- code='\n'.join((src/f).read_text('utf8') for f in ('wash.js','mural.js','reactions.js','discovery.js','room.js'))
+ code='\n'.join((src/f).read_text('utf8') for f in ('wash.js','mural.js','reactions.js','discovery.js','proof.js','room.js'))
  page=layout.replace('/* STYLE */',css).replace('/* ENGINE */',code).replace('/* RECORDS */',data)
  if not server:
   out.write_text(page,'utf8')

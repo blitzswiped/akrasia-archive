@@ -19,7 +19,7 @@ export const takeFor=id=>byRow.get(id);
 export const stop=ink.stop;
 export function reset(){indexed=null;byRow.clear();projects.clear();ink.clearView()}
 export function index(){
- if(indexed===S.map)return;
+ if(indexed===S.map)return false;
  indexed=S.map;
  const old=P.id,queued=P.queue,wasHeard=p.heard;
  byRow.clear();projects.clear();
@@ -56,6 +56,7 @@ export function index(){
    if(!p.list.includes(p.item.id))p.list.push(p.item.id)
   }
  }
+ return true
 }
 // Only sign assets a visitor can already see. Resolve each shared storage path once.
 export async function covers(){
@@ -80,7 +81,8 @@ export async function covers(){
   }
  }
  await Promise.all(Array.from({length:4},worker));
- if(changed&&token===indexed)ink.prepareCollection()
+ if(changed&&token===indexed)return true
+ return false
 }
 export function info(v){
  const r=v.record;
@@ -88,7 +90,7 @@ export function info(v){
   context:[r.world_summary,r.notes].filter(Boolean).join('\n\n'),lyrics:(r.synced_lyrics||'').replace(/\[(?:lane|word|glow|speed|style):[^\]]+\]/gi,'')}
 }
 export async function start(r,queue=[r?.id],at=0,paused=false,open=false){
- index();
+ if(index())void covers().then(changed=>{if(changed)ink.refreshArt()});
  const target=byRow.get(r?.id);
  if(!target)throw Error('This entry has no recording.');
  const takes=queue.map(id=>byRow.get(id)).filter(Boolean);
@@ -96,11 +98,28 @@ export async function start(r,queue=[r?.id],at=0,paused=false,open=false){
  p.takes=new Map(takes.map(x=>[x.item.id,x.v]));
  return playing
 }
+// Keep the actual media element outside every route. A layout-only slot
+// reserves space for a film, so minimizing never detaches a playing video.
+const transport=document.getElementById('transport');
+let videoSlot;
+function placeVideo(){
+ if(!videoSlot?.isConnected)return;
+ const box=videoSlot.getBoundingClientRect();
+ Object.assign(transport.style,{top:box.top+scrollY+'px',left:box.left+scrollX+'px',width:box.width+'px',height:box.height+'px'})
+}
+const layout=new ResizeObserver(placeVideo);
+window.addEventListener('resize',placeVideo);
 export function sync(){
- const stage=document.querySelector('.listening'),video=document.getElementById('transport');
+ const stage=document.querySelector('.listening');
  const show=!!stage&&p.v?.record.type==='video';
- video.hidden=!show;
- if(show&&video.parentElement!==stage)stage.prepend(video);
+ transport.hidden=!show;
+ if(!show||stage!==videoSlot?.parentNode){
+  layout.disconnect();videoSlot?.remove();videoSlot=null;
+  if(show){
+   videoSlot=document.createElement('div');videoSlot.className='videoSlot';stage.prepend(videoSlot);
+   layout.observe(videoSlot);layout.observe(stage);placeVideo()
+  }
+ }
  document.querySelectorAll('[data-do=play]').forEach(b=>{
   const r=row(b.dataset.id);if(!r)return;
   const active=r.id===P.id&&!media.paused;
@@ -128,7 +147,7 @@ export function tick(t){
 export const commands={
  toggle:ink.toggle,
  play(id){
-  if(id===P.id)return ink.toggle();
+  if(id===P.id){if(row(id).type==='video'&&ink.ui.scene!=='playing')return ink.visit('playing');return ink.toggle()}
   return start(row(id),[id],0,false,row(id)?.type==='video')
  },
  add(id){

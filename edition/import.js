@@ -37,6 +37,11 @@ export async function scan(files){
  for(const f of files.filter(f=>f.name.toLowerCase()==='manifest.json')){
   const p=await read(f);if(!p.bandLabProjectId||!Array.isArray(p.revisions))continue;
   const folder=path(f).slice(0,-f.name.length).toLowerCase(),pid=p.bandLabProjectId;
+  let coverURL=covers.get(pid);
+  if(!coverURL&&covers.size&&crypto.subtle){
+   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pid));
+   coverURL=covers.get(Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join(''))
+  }
   const sibling=name=>map.get(folder+String(name).toLowerCase());
   const analysis=sibling('akrasia-analysis.json'),draft=analysis?await read(analysis):null;
   for(const r of p.revisions){
@@ -56,7 +61,7 @@ export async function scan(files){
    const a=draft?.projectId===pid?draft.revisions?.find(x=>x.revisionId===id&&upper(x.sourceSha256)===sha):null;
    const values=a?[['lyrics',a.lyrics],['tags',a.tagSuggestions],['audio_metadata',a.audioMetadata],['era',a.eraEvidence]].filter(([,v])=>v&&Object.keys(v).length):[];
    const suggestions=values.map(([kind,payload])=>({kind,payload:Array.isArray(payload)?{items:payload}:payload,cache_key:(id+'-'+kind+'-'+(a.cache?.fingerprint||sha)).slice(0,180)})).filter(x=>!S.reviews.some(y=>y.cache_key===x.cache_key));
-   result.push({name,id,sha,pid,r,p,c,file,version,old,status,reason,suggestions,cover:sibling(p.coverFilename),coverURL:safe(p.coverUrl||covers.get(pid))})
+   result.push({name,id,sha,pid,r,p,c,file,version,old,status,reason,suggestions,cover:sibling(p.coverFilename),coverURL:safe(p.coverUrl||coverURL)})
   }
  }
  if(!result.length)throw Error('No BandLab manifests found. Choose the folder above the project folders.');

@@ -56,6 +56,10 @@ const painting=(()=>{
   }else{
    ctx.fillStyle='#060606';ctx.fillRect(0,0,w,w);
    const peaks=item.versions[0].peaks;
+   if(!peaks.length){
+    ctx.fillStyle='#dadada';ctx.textAlign='center';ctx.font='bold '+Math.round(w*.19)+'px Akrasia, sans-serif';
+    ctx.fillText(title(item),w*.5,w*.56,w*.7)
+   }
    for(let i=0;i<w;i++){
     const v=peaks[Math.floor(i/w*peaks.length)]||0;
     ctx.fillStyle='rgba(245,245,245,'+(.1+random()*.65)+')';
@@ -146,5 +150,5 @@ const painting=(()=>{
  }
  function settle(){if(still()||document.hidden)commit?.()}
  document.addEventListener('visibilitychange',settle);osMotion.addEventListener('change',settle);
- return {show,settle}
+ return {show,settle,clear(){ticket++;cancelAnimationFrame(frame);signature='';cache.clear();commit=null;paper.replaceChildren()}}
 })();

@@ -16,10 +16,13 @@ function prepareCollection(){
  years.push(...new Set([...calendar.keys()].map(y=>y.slice(0,4)).sort()));
  browse.year=years.at(-1);
  const existing=names=>names.map(originalName).filter(Boolean);
- prints=existing(['ucla','unlock','how much?','saving']);
- if(connected)prints=[...new Set([...prints,...library].filter(x=>x.cover).concat(library))].slice(0,4);
+ refreshPrints();
  pairs=[...new Set([...existing(['a train let me down','unlock','leather from italy','homesick (negritos solo)','saving','ucla']),...library.filter(x=>x.versions.length>1).sort((a,b)=>b.versions.length-a.versions.length)])].filter(x=>x.versions.length>1);
  try{browse.recent=JSON.parse(localStorage.getItem(historyKey)||'[]').filter(r=>byId(r.id)?.versions.some(x=>x.n===r.n)).slice(0,6)}catch{browse.recent=[]}
+}
+function refreshPrints(){
+ prints=['ucla','unlock','how much?','saving'].map(originalName).filter(Boolean);
+ if(connected)prints=[...new Set([...prints,...library].filter(x=>x.cover).concat(library))].slice(0,4)
 }
 function heard(){
  if(!player.item)return;
@@ -154,7 +157,7 @@ function line(item,i,version){
  <small>${pad(i+1)}</small>${cover(item)}
  ${btn(exact?'inspect':'open',title(item)+(exact?' v'+v.n:''),`<strong>${esc(title(item))}</strong><span>${sub}<span class="mobileCount"> · ${browse.month?set.length+(set.length===1?' take':' takes'):n}</span></span>`,key,'rowTitle')}
  ${btn(browse.month?'monthVersions':'takes',n,n+glyph('down',14),item.id,'count')}
- <span class="time">${clock(v.duration)}</span>
+ <span class="time">${lengthLabel(v.duration)}</span>
  ${exact?ib('sample','play '+title(item)+' v'+v.n,isPlaying(item)&&player.v===v?'pause':'play',key,16,'start minor'):listen(item,'minor')}
  ${ib('more','options for '+title(item),'more',item.id,19)}</article>`
 }
@@ -170,7 +173,7 @@ function shelfModes(){
  return [['discover','discover'],['index','all songs'],['calendar','by month']].map(([v,t])=>btn('collection',t,t,v,'under'+(browse.view===v&&!ui.search?' selected':''))).join('')
 }
 function indexTools(){
- return `<details class="refine" ${ui.filter!=='all'?'open':''}><summary>filter & sort ${glyph('down',16)}</summary><div class="filters"><div>${[['all','all'],['art','with artwork'],['takes','multiple versions'],['early',archive?.earlyName()||'before akrasia']].map(([k,t])=>btn('filter',t,t,k,ui.filter===k?'under selected':'under')).join('')}</div>
+ return `<details class="refine" ${ui.filter!=='all'?'open':''}><summary>filter & sort ${glyph('down',16)}</summary><div class="filters"><div>${[['all','all'],['art','with artwork'],['takes','multiple versions'],['early',archive?.earlyName()||'before akrasia']].map(([k,t])=>btn('filter',t,esc(t),k,ui.filter===k?'under selected':'under')).join('')}</div>
  <select id="order" aria-label="song order">${[['recent','recent first'],['first','earliest drafts'],['name','a to z'],['takes','most versions']].map(([k,t])=>`<option value="${k}" ${k===ui.order?'selected':''}>${t}</option>`).join('')}</select></div></details>`
 }
 function results(){
@@ -201,11 +204,12 @@ function results(){
  ${letters.length?`<div class="letters">${['',...letters].map(l=>btn('letter',l||'every letter',l||'all',l,l===browse.group?'picked':'')).join('')}</div>`:''}
  <div class="resultSummary"><span class="micro" role="status">${resultsText}${exact!==null?'  ·  v'+exact:''}</span>${ui.search?btn('clear','clear search','clear '+glyph('cross',14),'','under'):''}</div>`+
  (visible.length?visible.slice(0,ui.limit).map((it,i)=>line(it,i)).join('')+(visible.length>ui.limit?btn('load','more recordings','show more '+glyph('down',16),'','moreRows'):''):empty('No recordings match this selection.',btn('clear','clear filters')));
+ if(archive&&ui.search.trim())box.insertAdjacentHTML('beforeend',archive.related(ui.search));
  $$('.month',box).forEach(x=>x.classList.toggle('picked',x.dataset.key===month));
 }
 function songs(){
  return `<section class="catalog">
  <div class="sectionHead"><div>${micro(scaleLabel())}<h1>songs</h1></div>
- <label class="query">${glyph('search',21)}<input id="search" aria-label="search songs" type="search" placeholder="search songs or try “unlock v7”" autocomplete="off" value="${esc(ui.search)}"></label></div>
+ <label class="query">${glyph('search',21)}<input id="search" aria-label="search songs" type="search" placeholder="${connected?'search songs, notes, photos or eras':'search songs or try &quot;unlock v7&quot;'}" autocomplete="off" value="${esc(ui.search)}"></label></div>
  <div class="shelfModes"></div><div id="options"></div><div id="result"></div></section>`
 }

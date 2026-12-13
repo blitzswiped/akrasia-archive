@@ -1,6 +1,7 @@
 const $=(q,p=document)=>p.querySelector(q), $$=(q,p=document)=>Array.from(p.querySelectorAll(q));
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
+const lengthLabel=n=>n?clock(n):'–';
 const clock=n=>Math.floor((n||0)/60)+':'+pad(Math.floor((n||0)%60));
 const when=(d,day=true)=>d?new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:day?'numeric':undefined,year:'numeric'}).toLowerCase():'undated';
 const icons={
@@ -32,10 +33,8 @@ let total=library.reduce((a,x)=>x.versions.length+a,0);
 const selectionIDs=selection.map(x=>x.id);
 const ui={scene:'home',previous:'home',panel:'',search:'',filter:'all',order:'recent',limit:40,admin:false};
 const player={item:null,v:null,list:[],ticket:0,error:'',pending:false};
-const setting='akrasia.ink.proof.v1';
-function prefs(){try{return JSON.parse(localStorage.getItem(setting)||'{}')}catch{return {}}}
-const drafts=connected?{}:prefs();
-const proof=item=>archive?archive.info(selected(item)):drafts[item.id]||{};
+const offline=connected?null:localStudy();
+const proof=item=>archive?archive.info(selected(item)):offline?.drafts[item.id]||{};
 const title=item=>proof(item).title||item.name;
 const skin=item=>archive?archive.skin(item,selected(item)):proof(item).art?{...item,cover:proof(item).art}:item;
 const dateRange=item=>[item.versions.at(-1).date,item.versions[0].date].filter(Boolean);
@@ -43,7 +42,7 @@ const current=()=>selection[0]||prints[0];
 const newest=item=>item.versions[0];
 const selected=item=>player.item===item?player.v:newest(item);
 const versions=item=>item.versions.length+' version'+(item.versions.length===1?'':'s');
-const isPlaying=item=>player.item===item&&!A.paused;
+const isPlaying=item=>!!item&&player.item===item&&!A.paused;
 let noticeTimer,routeToken=0;
 function status(t){clearTimeout(noticeTimer);$('#status').textContent=t;noticeTimer=setTimeout(()=>$('#status').textContent='',3600)}
 const empty=(text,inner='')=>`<div class="empty"><p>${esc(text)}</p>${inner}</div>`;
@@ -64,29 +63,8 @@ function wave(item){
   const h=v.peaks.length?Math.max(1,Math.round(v.peaks[Math.floor(i*v.peaks.length/count)]*.275)):1;
   d+=`M${i*4+2} ${30-h}v${2*h}`
  }
- const path=`<svg viewBox="0 0 464 60" preserveAspectRatio="none" aria-hidden="true"><path stroke="currentColor" stroke-width="2.1" d="${d}"/></svg>`;
+ const path=v.peaks.length?`<svg viewBox="0 0 464 60" preserveAspectRatio="none" aria-hidden="true"><path stroke="currentColor" stroke-width="2.1" d="${d}"/></svg>`:`<svg viewBox="0 0 464 60" preserveAspectRatio="none" aria-hidden="true"><path stroke="currentColor" d="M0 30H464"/><path stroke="currentColor" opacity=".76" d="${Array.from({length:61},(_,i)=>`M${i*464/60} ${i%5?28:22}v${i%5?4:16}`).join('')}"/></svg>`;
  return `<div class="wave" data-track="${item.id}">${path}<span>${path}</span><input type="range" class="scrub" aria-label="seek in ${esc(title(item))}" min="0" max="1000" value="0"></div>`
-}
-function era(){
- const a=eraItems[0],b=eraItems[1];
- return `<article class="chapter">
- <div class="eraLead">
- <div>${micro('chapter 01   /   apr 28 — may 07, 2026')}
- <h1>before<br>akrasia</h1>
- <p>“${esc(a.name)}” and “${esc(b.name)}” both began here, before the idea for the album akrasia.</p>
- <div class="chapterActions">${btn('first','listen to the first draft',glyph('play',15)+' hear the first draft',a.id,'under')}${btn('scroll','explore recordings','recordings '+glyph('down',16),'','under')}</div>
- </div>
- </div>
- <section class="eraItems" id="eraItems"><div class="spread">${micro('first sessions')}${micro('02 songs')}</div>
- ${eraItems.map((item,i)=>{
-  const first=item.versions.at(-1),last=newest(item),initial=item.versions.filter(v=>v.date&&v.date<='2026-05-07');
-  return `<section class="session"><div>${btn('open',title(item),cover(item),item.id,'sessionArt')}</div><div>
-  ${micro('first take   /   '+when(first.date))}
-  <h2>${esc(title(item))}</h2>
-  <p>${initial.length} ${initial.length===1?'take':'takes'} in this chapter. ${versions(item)} through ${when(last.date)}.</p>
-  <div class="sessions">${initial.map(v=>btn('eraTake','play v'+v.n,`<span>v${v.n}</span>`,item.id+':'+v.n)).join('')}</div>
-  ${btn('takes','all versions','explore all versions '+glyph('out',16),item.id,'under')}${ui.admin?ib('edit','edit recording','edit',item.id,17):''}</div></section>`
- }).join('')}</section></article>`
 }
 const artKey='akrasia.cover.preference.v1';
 let artMode='';
@@ -99,6 +77,14 @@ function sleeve(item){
  const src=skin(item).cover;
  return src?`<div class="sleeve">${btn('art','enlarge original artwork',`<img alt="${esc(title(item))} cover" src="${esc(src)}" draggable="false">`,item.id)}</div>`:''
 }
+document.addEventListener('error',event=>{
+ const img=event.target;
+ if(!img.matches?.('.sleeve img,.cover img'))return;
+ const el=img.closest('.sleeve,.cover');
+ if(el.classList.contains('sleeve')){
+  el.remove();$('.artSwitch')?.remove();syncArtwork()
+ }else img.remove()
+},true);
 function syncArtwork(){
  const art=$('.sleeve'),show=!!art&&(artMode==='original'||artMode!=='ink'&&player.heard);
  document.body.classList.toggle('showOriginal',!!show);
@@ -118,7 +104,7 @@ function playing(){
  ${btn('takes','choose version','v'+v.n+' <span>of '+item.versions[0].n+'</span> '+glyph('down',19),item.id,'revSelect')}
  ${btn('details','recording details','recording details '+glyph('out',16),item.id,'under')}
  </div>
- <div class="progress">${wave(item)}<div class="spread"><span class="time" data-elapsed>0:00</span><span class="time" data-duration>${clock(v.duration)}</span></div></div>
+ <div class="progress">${wave(item)}<div class="spread"><span class="time" data-elapsed>0:00</span><span class="time" data-duration>${lengthLabel(v.duration)}</span></div></div>
  <div class="transport">${ib('loop','repeat recording','loop','',20,A.loop?'lit':'')}<div>${ib('prev','previous song','prev','',23)}${listen(item)}${ib('next','next song','next','',23)}</div>${ib('queue','queue','queue','',23)}</div>
  <div class="secondary">${btn('lyrics','lyrics','lyrics',item.id,'under')}${btn('notes','notes','notes',item.id,'under')}${btn('art','original artwork','artwork',item.id,'under')}${ib('mute','toggle sound',A.muted?'mute':'sound','',19)}</div>
  </div></section>`
@@ -130,7 +116,7 @@ function updateDock(){
  if(dock.hidden){dock.replaceChildren();return}
  dock.innerHTML=`<a class="now" href="#playing">${cover(item)}<span><strong>${esc(title(item))}</strong>${micro('angel  /  v'+player.v.n)}</span></a>
  <div class="transport">${ib('prev','previous song','prev','',17)}${listen(item,'minor')}${ib('next','next song','next','',17)}</div>
- <div class="needle"><span data-elapsed class="time"></span>${wave(item)}<span data-duration class="time">${clock(player.v.duration)}</span></div>
+ <div class="needle"><span data-elapsed class="time"></span>${wave(item)}<span data-duration class="time">${lengthLabel(player.v.duration)}</span></div>
  <div class="miniTools">${ib('queue','queue','queue')}${ib('expand','open player','up')}${ib('stop','stop and close','cross','',19)}</div>`
 }
 function tick(){
@@ -143,6 +129,7 @@ function tick(){
   input.value=1000*percentage;input.setAttribute('aria-valuetext',clock(same?t:0))
  }
  $$('[data-elapsed]').forEach(el=>el.textContent=clock(t));
+ if(v&&Number.isFinite(A.duration)&&A.duration>0)v.duration=A.duration;
  if(Number.isFinite(A.duration))$$('[data-duration]').forEach(el=>el.textContent=clock(A.duration));
  if(player.item&&!A.paused&&!still()){
   const amp=v.peaks[Math.floor(v.peaks.length*t/(A.duration||v.duration||1))]||0;
@@ -201,7 +188,7 @@ function render(){
  if(scene==='home')mural.mount(prints.map(skin));
  else if(scene==='playing'&&player.item)painting.show(skin(player.item));
  else if(!connected&&scene==='era')painting.show(skin(eraItems[0]));
- main.innerHTML=archive?.page(scene)??({home,songs,era,playing})[scene]();
+ main.innerHTML=archive?.page(scene)??({home,songs,era:offline?.era,playing})[scene]();
  if(scene==='songs')results();
  document.title=(scene==='playing'&&player.item?title(player.item)+' · ':'')+signatureText();
  updateDock();state();
@@ -263,6 +250,7 @@ async function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={})
   player.list=[...new Set(queue)]
  }
  if(!player.list.includes(item.id))player.list.unshift(item.id);
+ player.takes?.set(item.id,v);
  A.removeAttribute('src');
  if(archive)A.load();
  if(modal.open)modal.close();
@@ -273,7 +261,7 @@ async function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={})
   if(persist){
    const next=document.createElement('div');next.innerHTML=playing();
    main.classList.remove('enter','transfer');
-   if(!swap||archive){
+   if(!swap||archive&&$('.sleeve img')?.getAttribute('src')!==(skin(item).cover||undefined)){
     $('.playerTop').replaceWith($('.playerTop',next));
     $('.sleeve')?.remove();
     const art=$('.sleeve',next);
@@ -306,7 +294,7 @@ function refreshSelection(){
 }
 function stop(){
  ++player.ticket;A.pause();A.removeAttribute('src');A.load();
- player.item=player.v=null;player.pending=false;player.list=[];refreshSelection()
+ player.item=player.v=null;player.pending=false;player.list=[];player.takes=new Map();refreshSelection()
 }
 function step(n,auto=false){
  const q=player.list,i=q.indexOf(player.item?.id)+n;
@@ -314,7 +302,9 @@ function step(n,auto=false){
  const next=byId(q[(i+q.length)%q.length]);
  start(next,player.takes?.get(next.id)||newest(next),{open:false})
 }
-A.addEventListener('playing',()=>{player.pending=false;player.heard=true;heard();archive?.heard(player.v);state()});
+A.addEventListener('playing',()=>{player.pending=false;player.heard=true;
+ if(!player.v?.record?._private)heard();
+ archive?.heard(player.v);state()});
 A.addEventListener('pause',state);
 A.addEventListener('timeupdate',tick);A.addEventListener('durationchange',tick);
 A.addEventListener('ended',()=>step(1,true));
@@ -344,28 +334,15 @@ function takes(item,list=item.versions){
  ui.panel=item.id;
  const v=selected(item);
  panel('versions',`<h3>${esc(title(item))}</h3><p class="hint">Choose a take to hear the same moment in another recording.</p>
- ${list===item.versions?'':btn('takes','show all versions','all '+versions(item)+' '+glyph('right',16),item.id,'under')}<div class="takes">${list.map((x,i)=>`<button type="button" data-cmd="revision" data-key="${x.n}" aria-label="version ${x.n}" ${v===x?'aria-current="true"':''}><span>v${x.n}</span><span>${when(x.date)}</span><small>${clock(x.duration)}</small>${v===x?dots:glyph('right',17)}</button>`).join('')}</div>`);
+ ${list===item.versions?'':btn('takes','show all versions','all '+versions(item)+' '+glyph('right',16),item.id,'under')}<div class="takes">${list.map((x,i)=>`<button type="button" data-cmd="revision" data-key="${x.n}" aria-label="version ${x.n}" ${v===x?'aria-current="true"':''}><span>v${x.n}</span><span>${when(x.date)}</span><small>${lengthLabel(x.duration)}</small>${v===x?dots:glyph('right',17)}</button>`).join('')}</div>`);
  const chosen=$('[aria-current]',modal);
  if(chosen&&chosen.offsetTop>modal.clientHeight*.7)chosen.scrollIntoView({block:'center'})
-}
-function details(item){
- const d=proof(item);
- panel('recording details',`<div class="identity">${cover(item)}<div><h3>${esc(title(item))}</h3>${micro(versions(item))}</div></div>
- <dl><dt>artist</dt><dd>angel</dd><dt>first take</dt><dd>${when(item.versions.at(-1).date)}</dd><dt>latest</dt><dd>${when(newest(item).date)}</dd>${d.credits||item.credits?`<dt>credits</dt><dd>${esc(d.credits??item.credits)}</dd>`:''}</dl>
- ${d.context?`<p class="copy">${esc(d.context)}</p>`:''}
- <div class="menu">${btn('takes','versions','versions '+glyph('right',17),item.id)}${btn('edit','edit recording','edit recording '+glyph('edit',17),item.id)}${!connected&&eraItems.includes(item)?'<a href="#era">before akrasia ↗</a>':''}</div>`)
 }
 function drawer(){
  panel('queue',player.list.map((id,i)=>`<div class="queueRow ${player.item.id===id?'active':''}">${btn('queued',title(byId(id)),cover(byId(id))+`<span>${esc(title(byId(id)))}</span>`,id)}${i?ib('raise','move up','up',id,18):''}${player.item.id!==id?ib('drop','remove from queue','cross',id,17):dots}</div>`).join(''))
 }
 function more(item){
  panel(title(item),`<div class="menu">${browse.month&&ui.scene==='songs'?btn('monthVersions','versions in '+monthName(browse.month,true),undefined,item.id):''}${btn('open','open recording',undefined,item.id)}${btn('takes','versions',undefined,item.id)}${btn('add','add to queue',undefined,item.id)}${btn('edit','edit recording',undefined,item.id)}</div>`)
-}
-function menu(){
- const doors=[['home','home'],['songs','songs'],['era','eras']];
- if(player.item)doors.push(['playing','now playing']);
- panel(signatureText(),`<div class="routes">${doors.map(([k,t],i)=>`<a href="#${k}" ${ui.scene===k?'aria-current="page"':''}>${micro(pad(i+1))} <span>${t}</span>${glyph('out',21)}</a>`).join('')}</div>
- <div class="options">${btn('search','search songs',glyph('search',18)+' search songs')}${btn('studio',ui.admin?'leave studio preview':'studio preview')}${btn('motion',still()?'motion reduced':'reduce motion')}</div>`,'map');
 }
 function lines(item){
  const content=proof(item).lyrics||'';
@@ -374,37 +351,6 @@ function lines(item){
   return m?`<button type="button" data-cmd="cue" data-cue="${60*+m[1]+Number(m[2])}">${esc(m[3])}</button>`:`<p>${esc(l)}</p>`
  }).join('')}</div>`:empty(connected?'No lyrics for this recording.':'Lyrics are unavailable in this backup.',btn('edit','add draft lyrics','add draft lyrics',item.id)));
  tick()
-}
-function editor(item){
- const d=proof(item);
- const form=`<form id="editor"><p class="hint">Studio preview · changes stay in this browser.</p>
- <div class="editorHero">${cover(item,'artPreview')}<div>${micro('recording / '+versions(item))}<h3>${esc(title(item))}</h3><label class="choose">choose artwork<input type="file" accept="image/png,image/jpeg,image/webp" name="art"></label></div></div>
- <label>title<input name="title" maxlength="120" required value="${esc(title(item))}"></label>
- <label>credits<input name="credits" maxlength="600" placeholder="name, role" value="${esc(d.credits??item.credits)}"></label>
- <label>recording notes<textarea name="context" rows="4" maxlength="8000" placeholder="what changed in the studio?">${esc(d.context)}</textarea></label>
- <details><summary>lyrics</summary><label>plain text or [mm:ss] lines<textarea name="lyrics" rows="6" maxlength="40000">${esc(d.lyrics)}</textarea></label></details>
- <p id="error" role="alert"></p><div class="saveBar">${drafts[item.id]?btn('discard','discard draft',undefined,item.id,'under'):btn('close','cancel',undefined,'','under')}<button class="save">save preview</button></div></form>`;
- panel('edit recording',form,'editor');
- const f=$('#editor'),out=$('#error');
- let art=d.art||'',valid=true;
- f.elements.title.oninput=()=>$('.editorHero h3').textContent=f.elements.title.value||item.name;
- f.elements.art.onchange=async()=>{
-  const file=f.elements.art.files[0];if(!file)return;
-  out.textContent='';valid=false;
-  try{
-   if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>1500000)throw Error('Choose a JPG, PNG or WebP under 1.5 MB.');
-   const value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Could not read that file.'));reader.readAsDataURL(file)});
-   const img=new Image();img.src=value;await img.decode();art=value;
-   $('.artPreview',f).replaceChildren(img);valid=true
-  }catch(e){out.textContent=e.message}
- };
- f.onsubmit=e=>{
-  e.preventDefault();const {title,credits,context,lyrics}=Object.fromEntries(new FormData(f));
-  if(!title.trim()||!valid){out.textContent='Check the title and artwork before saving.';return}
-  const data={title:title.trim(),credits,context,lyrics,art};
-  try{localStorage.setItem(setting,JSON.stringify({...drafts,[item.id]:data}))}catch{out.textContent='There is no room to save this draft. Try smaller artwork or allow site storage.';return}
-  drafts[item.id]=data;modal.close();render();status('saved to this browser')
- }
 }
 const commands={
  viewArt(mode){
@@ -423,19 +369,11 @@ const commands={
  clear(){ui.filter='all';ui.search='';ui.limit=32;browse.group='';$('#search').value='';results();state();$('#search').focus()},
  filter(k){ui.filter=k;ui.limit=32;browse.group='';results();state();$('[data-cmd=filter][data-key="'+k+'"]').focus({preventScroll:true})},
  letter(k){browse.group=k;ui.limit=32;results();state();$('[data-cmd=letter][data-key="'+k+'"]').focus({preventScroll:true})},
- load(){const i=ui.limit;ui.limit+=32;results();state();$$('.rowTitle')[i]?.focus({preventScroll:true})},menu,close(){modal.close()},
- takes:id=>takes(byId(id)),more:id=>more(byId(id)),edit:id=>editor(byId(id)),details:id=>details(byId(id)),
- notes(id){const item=byId(id);panel('recording notes',`<div class="copy">${esc(proof(item).context||'No recording notes in the local backup.')}</div>${btn('edit','edit notes','edit notes '+glyph('edit',16),id,'under')}`)},
+ load(){const i=ui.limit;ui.limit+=32;results();state();$$('.rowTitle')[i]?.focus({preventScroll:true})},close(){modal.close()},
+ takes:id=>takes(byId(id)),more:id=>more(byId(id)),...offline?.handlers,
  lyrics:id=>lines(byId(id)),
  art(id){const item=byId(id);panel(title(item),cover(item,'fullArt')+micro(skin(item).cover?'cover artwork':'audio envelope'),'artwork')},
  cue(id,el){if(!Number.isFinite(+el.dataset.cue))return;A.currentTime=+el.dataset.cue;A.play().catch(()=>status('Unable to play this take.'))},
- discard(id){panel('discard this draft?',`<p>The original title, cover and notes will return. Your audio stays intact.</p><div class="saveBar">${btn('edit','cancel',undefined,id)}${btn('reset','discard',undefined,id,'save')}</div>`)},
- reset(id){delete drafts[id];localStorage.setItem(setting,JSON.stringify(drafts));modal.close();render();status('draft discarded')},
- studio(){ui.admin=!ui.admin;modal.close();mast();if(ui.admin)editor(player.item&&ui.scene==='playing'?player.item:ui.scene==='era'?eraItems[0]:ui.scene==='songs'?chosenPair():current());else render()},
- motion(){if(osMotion.matches){modal.close();return status('Motion is reduced by your device settings.')}document.documentElement.classList.toggle('still');painting.settle();modal.close();status(still()?'motion reduced':'motion enabled')},
- first:id=>start(byId(id),byId(id).versions.at(-1),{queue:eraItems.map(x=>x.id)}),
- eraTake(key){const [id,n]=key.split(':'),item=byId(id);start(item,item.versions.find(v=>v.n===+n),{queue:eraItems.map(x=>x.id)})},
- scroll(){$('#eraItems').scrollIntoView({behavior:still()?'instant':'smooth'})},
  revision(n){const item=byId(ui.panel),v=item.versions.find(x=>x.n===+n),same=player.item===item;
   if(same&&player.v===v){modal.close();return navigatePlayer()}
   start(item,v,{at:same?A.currentTime:0,paused:same?A.paused:false,queue:same?player.list:routeQueue()})

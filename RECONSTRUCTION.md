@@ -6,7 +6,7 @@ Base 0146338 (akrasia-archive-update), plus 93b2614 (deployed PC differences). B
 - [x] Transition to intact covers on playback, add a persistent Original / Ink choice and verify the original image on the real UCLA recording.
 - [x] Connect the new entrance, exploration, player and studio to the paginated read-only preview on direction/ink. Live visitor view showed 190 song groups and 1,139 recordings.
 - [x] Run desktop and phone scenarios with isolated records for studio access, editing, uploads, import, old schemas and session clearing.
-- [ ] Resolve visual review findings in photos, eras and live, then repeat checks.
+- [x] Resolve collapsed gallery images, empty banners, video detachment, inaccessible draft controls, missing artwork after an edit and visual overlap on Live. Repeat the desktop and phone tests. See [Ink QA](INK-QA.md).
 - [ ] Verify real authenticated preview, hosted release settings and service capabilities.
 
 ## Earlier checkpoint
@@ -23,8 +23,8 @@ The generated control register in docs/legacy-controls.md indexes the original t
 
 |Previous surface|Disposition and destination|
 |---|---|
-|Film gate, scramble finale, cinema masks, intro handoff|Remove blocking introductions. Replace with an interactive sleeve and a direct listening action. Keep original films as source assets.|
-|Folder tree home, counters, smart views and results|Rebuild as a listening edition, full searchable catalog, filters and stories. Paths become workspace organization.|
+|Film gate, scramble finale, cinema masks, intro handoff|Remove blocking introductions. Replace with a group of interactive prints and a recording calendar. Keep original films as source assets.|
+|Folder tree home, counters, smart views and results|Rebuild as a listening archive with a searchable song index, first and latest takes, filters and monthly sessions. Paths become workspace organization.|
 |Song Worlds hub, tabs, overview, versions, notes, artifacts, credits, comparison|One deep link per recording. Keep context alongside the version list. Replace two simultaneous comparison players with switching revisions at the same time.|
 |Player strip, full screen, queue, lyric focus, inspector, cover palette, inline quick edits|One permanent media element outside navigation. Separate listening, lyrics and queue. One contextual editor. Remove word animation and competing playback.|
 |Image rows, gallery arrows, video, text modal, notes attached to songs and folders|Independent gallery, film viewer and reader. Open related recording deliberately. Audio persists through reading and photographs.|
