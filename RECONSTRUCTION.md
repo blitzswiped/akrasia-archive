@@ -1,7 +1,15 @@
 # akrasia / archive • field notes
 Base 0146338 (akrasia-archive-update), plus 93b2614 (deployed PC differences). Branch reconstruction/field-notes. No production release, content migration or DB changes authorized by this preview.
 
-## Progress
+## Approved Ink continuation · December 13
+- [x] Owner approved the watercolor entrance, dynamic wordmark, discovery and navigation. Keep production separate.
+- [x] Transition to intact covers on playback, add a persistent Original / Ink choice and verify the original image on the real UCLA recording.
+- [x] Connect the new entrance, exploration, player and studio to the paginated read-only preview on direction/ink. Live visitor view showed 190 song groups and 1,139 recordings.
+- [x] Run desktop and phone scenarios with isolated records for studio access, editing, uploads, import, old schemas and session clearing.
+- [ ] Resolve visual review findings in photos, eras and live, then repeat checks.
+- [ ] Verify real authenticated preview, hosted release settings and service capabilities.
+
+## Earlier checkpoint
 - [x] Read both Git trees, compare the local release, catalog original surfaces, capture the old listener and administrator with fabricated records and networking blocked. This is a role simulation, not a live admin session.
 - [x] Check SQL, provenance and media paths, auth, player lifetime and failure states.
 - [x] Replace shell, viewer selection and listening transport.

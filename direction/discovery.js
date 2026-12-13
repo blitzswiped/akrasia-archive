@@ -3,6 +3,7 @@ const calendar=new Map(), years=[], historyKey='akrasia.ink.history.v1';
 const browse={view:'discover',pair:0,month:'',group:'',year:'',routes:[],recent:[]};
 let prints=[],pairs=[];
 function prepareCollection(){
+ calendar.clear();years.length=0;browse.pair=0;
  for(const song of library)for(const take of song.versions){
   if(!take.date)continue;
   const ym=take.date.slice(0,7);
@@ -16,6 +17,7 @@ function prepareCollection(){
  browse.year=years.at(-1);
  const existing=names=>names.map(originalName).filter(Boolean);
  prints=existing(['ucla','unlock','how much?','saving']);
+ if(connected)prints=[...new Set([...prints,...library].filter(x=>x.cover).concat(library))].slice(0,4);
  pairs=[...new Set([...existing(['a train let me down','unlock','leather from italy','homesick (negritos solo)','saving','ucla']),...library.filter(x=>x.versions.length>1).sort((a,b)=>b.versions.length-a.versions.length)])].filter(x=>x.versions.length>1);
  try{browse.recent=JSON.parse(localStorage.getItem(historyKey)||'[]').filter(r=>byId(r.id)?.versions.some(x=>x.n===r.n)).slice(0,6)}catch{browse.recent=[]}
 }
@@ -26,7 +28,7 @@ function heard(){
 }
 const number=n=>n.toLocaleString('en-US');
 const monthName=(ym,long=false)=>new Date(ym+'-01T12:00:00').toLocaleString('en-US',{month:long?'long':'short'}).toLowerCase();
-const sectionName=()=>({home:'archive',songs:'songs',era:'eras',playing:'music'})[ui.scene];
+const sectionName=()=>({home:'archive',songs:'songs',era:'eras',playing:'music'})[ui.scene]||archive?.label(ui.scene)||'archive';
 const signatureText=()=>'akrasia / '+sectionName();
 let resolveTimer;
 function resolveSection(el,next){
@@ -60,6 +62,12 @@ function mast(){
   ${ib('search','search songs','search','',20)}${btn('studio','leave editor','studio · on','','under')}</div>
   <nav aria-label="archive"><a class="under" href="#songs">songs ${glyph('out',16)}</a><a class="under" href="#era">eras ${glyph('out',16)}</a>${btn('search','search songs','search '+glyph('search',16),'','under')}</nav>`
  }
+ if(connected){
+  const eras=$('nav a:nth-child(2)',head);
+  eras.href='#eras';
+  const b=$('[data-cmd=studio]',head);
+  b.textContent='studio';b.title='open studio';b.setAttribute('aria-label',b.title)
+ }
  const brand=$('.brand',head);
  brand.setAttribute('aria-label',signatureText()+', archive menu');
  brand.title='archive menu';
@@ -69,6 +77,7 @@ function mast(){
  $('[data-cmd=studio]',head).hidden=!ui.admin;
 }
 function calendarStrip(){
+ if(!years.length)return '';
  const months=[...calendar.keys()].filter(ym=>ym.startsWith(browse.year)).sort();
  const max=Math.max(1,...months.flatMap(m=>calendar.get(m).days));
  const year=years.length<2?browse.year:`<select id="year" aria-label="archive year">${years.map(y=>`<option ${browse.year===y?'selected':''}>${y}</option>`).join('')}</select>`;
@@ -107,7 +116,7 @@ function filtered(){
  const found=library.filter(item=>{
   const takes=matchesFor(item,rev);if(!takes.length)return false;
   if(ui.filter==='art'&&!skin(item).cover||ui.filter==='takes'&&item.versions.length<2||ui.filter==='early'&&!eraItems.includes(item))return false;
-  const info=[item.name,title(item),proof(item).credits??item.credits,proof(item).context||'',...dateRange(item)].join(' ').toLowerCase();
+  const info=[item.name,title(item),proof(item).credits??item.credits,proof(item).context||'',item.search||'',...dateRange(item)].join(' ').toLowerCase();
   return terms.every(w=>info.includes(w)||takes.some(v=>v.date.includes(w)))
  });
  const name=x=>title(x).toLowerCase();
@@ -150,18 +159,18 @@ function line(item,i,version){
  ${ib('more','options for '+title(item),'more',item.id,19)}</article>`
 }
 function selections(){
- const recent=browse.recent.map(r=>[byId(r.id),byId(r.id).versions.find(t=>t.n===r.n)]);
- return `<div id="comparison">${pairView()}</div>
+ const recent=browse.recent.filter(r=>library.includes(byId(r.id))).map(r=>[byId(r.id),byId(r.id).versions.find(t=>t.n===r.n)]);
+ return `<div id="comparison">${pairs.length?pairView():''}</div>
  ${recent.length?`<section class="shelf"><div class="spread"><h2>recently played</h2>${btn('forget','clear listening history','clear','','under')}</div>${recent.slice(0,4).map(([item,v],i)=>line(item,i,v)).join('')}</section>`:''}
  <section class="shelf"><div class="spread"><h2>last recorded</h2>${btn('collection','all songs','all songs '+glyph('out',17),'index','under')}</div>
  ${filtered().slice(0,5).map((x,i)=>line(x,i)).join('')}</section>
- <a class="eraDoor" href="#era"><span>${micro('chapter 01   /   apr – may 2026')}<strong>before akrasia ${glyph('out',27)}</strong></span>${cover(eraItems[0])}</a>`
+ ${archive?archive.door():`<a class="eraDoor" href="#era"><span>${micro('chapter 01   /   apr – may 2026')}<strong>before akrasia ${glyph('out',27)}</strong></span>${cover(eraItems[0])}</a>`}`
 }
 function shelfModes(){
  return [['discover','discover'],['index','all songs'],['calendar','by month']].map(([v,t])=>btn('collection',t,t,v,'under'+(browse.view===v&&!ui.search?' selected':''))).join('')
 }
 function indexTools(){
- return `<details class="refine" ${ui.filter!=='all'?'open':''}><summary>filter & sort ${glyph('down',16)}</summary><div class="filters"><div>${[['all','all'],['art','with artwork'],['takes','multiple versions'],['early','before akrasia']].map(([k,t])=>btn('filter',t,t,k,ui.filter===k?'under selected':'under')).join('')}</div>
+ return `<details class="refine" ${ui.filter!=='all'?'open':''}><summary>filter & sort ${glyph('down',16)}</summary><div class="filters"><div>${[['all','all'],['art','with artwork'],['takes','multiple versions'],['early',archive?.earlyName()||'before akrasia']].map(([k,t])=>btn('filter',t,t,k,ui.filter===k?'under selected':'under')).join('')}</div>
  <select id="order" aria-label="song order">${[['recent','recent first'],['first','earliest drafts'],['name','a to z'],['takes','most versions']].map(([k,t])=>`<option value="${k}" ${k===ui.order?'selected':''}>${t}</option>`).join('')}</select></div></details>`
 }
 function results(){
@@ -174,8 +183,8 @@ function results(){
  if(!discover&&expanded)$('.refine').open=true;
  document.body.classList.toggle('discovering',discover);
  if(discover){
-  box.innerHTML=selections();browse.routes=[chosenPair().id,...filtered().slice(0,5).map(x=>x.id)];
-  painting.show(skin(chosenPair()));return
+  box.innerHTML=selections();browse.routes=[chosenPair()?.id,...filtered().slice(0,5).map(x=>x.id)].filter(Boolean);
+  if(chosenPair())painting.show(skin(chosenPair()));return
  }
  const list=filtered();
  const month=browse.month;

@@ -1,0 +1,212 @@
+import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE} from './store.js';
+import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable} from './ui.js';
+
+import * as ink from './engine.js';
+import * as transport from './player.js';
+import {mediaURL,dateOf} from './store.js';
+import {pages} from './exhibition.js';
+const {P,commands,start,stop,media}=transport;
+import {studio,tools,setupStudio} from './studio.js';
+import {live,roomActions,enter,leave} from './live.js';
+const main=$('#main'),modal=$('#modal');
+const path=()=>location.hash.slice(1).split('/').map(x=>{try{return decodeURIComponent(x)}catch{return ''}});
+const links=[['songs','songs'],['eras','eras'],['timeline','timeline'],['live','live'],['notes','notes'],['gallery','photos']];
+const initial=new URLSearchParams(location.search);
+
+let previous='home',last='',loading=false,opened=false;
+const label=k=>({gallery:'photos',history:'recent',updates:'log',password:'studio',item:sectionFor(row(path()[1]))})[k]||k;
+function sectionFor(r){
+ if(!r)return 'archive';
+ if(r.type==='image')return 'photos';
+ if(!playable(r))return 'notes';
+ return isLive(r)?'live':'songs'
+}
+function navigation(){
+ const routes=[['home','home'],...links,['history','recently played'],['updates','archive log']];
+ if(P.id)routes.splice(1,0,['playing','now playing']);
+ ink.panel('akrasia / '+label(ink.ui.scene==='home'?'archive':ink.ui.scene),`<div class="routes">${routes.map(([key,name],i)=>`<a href="#${key}" ${path()[0]===key?'aria-current="page"':''}>${ink.micro(String(i+1).padStart(2,'0'))}<span>${name}</span>${ink.glyph('out',18)}</a>`).join('')}</div>
+ <div class="options">${ink.btn('search','search songs')}${ink.btn('preferences','settings')}<a href="#studio">${S.admin?'studio':'sign in'}</a></div>`,'map connectedMenu')
+}
+function before(target){
+ const [section,id]=path(),k=section||'home';
+ close();
+ if(last!==target){
+  if(last.split('/')[0]==='live'&&k!=='live')leave();
+  if(k==='playing'&&!last.startsWith('playing'))previous=last||'home';
+  if(k==='songs'&&id){
+   ink.ui.search=id;ink.ui.filter='all';ink.browse.month='';ink.browse.view='index'
+  }
+  last=target
+ }
+ transport.index();
+ ink.ui.admin=S.admin;
+ return k==='era'&&!id?'eras':(['home','songs','playing','live','password','studio'].includes(k)||Object.hasOwn(pages,k))?k:'missing'
+}
+function page(k){
+ const id=path()[1];
+ let html;
+ if((k==='home'||k==='songs')&&!ink.library.length)html=blank('No songs are available yet.',link('eras','explore eras'));
+ else if(['home','songs','playing'].includes(k))return;
+ else if(k==='password'&&!RELEASE)html=blank('Account changes are disabled in this preview.',link('studio','return to studio'));
+ else if(k==='studio'||k==='password')html=k==='studio'&&S.admin?studio(id):auth(k==='password');
+ else if(k==='live')html=live();
+ else html=Object.hasOwn(pages,k)?pages[k](id):blank('Page unavailable.',link('home','return home'));
+ return `<div class="archivePage">${html}</div>`
+}
+function after(k){
+ const id=path()[1];
+ document.body.classList.toggle('secondaryPage',!!$('.archivePage'));
+ if(k==='studio'&&S.admin)setupStudio(id);
+ if(k==='live')enter();
+ if(k==='item'&&row(id)?.type==='text'&&!row(id).text_content&&row(id).storage_path)readFile(row(id));
+ if(k==='era'){
+  const item=ink.library.find(x=>x.cover&&x.versions.some(v=>v.record._eras.some(e=>e.id===id)));
+  if(item)ink.painting.show(item)
+ }
+ if(k==='playing'&&P.id){
+  if(id==='versions')ink.takes(ink.player.item);
+  if(id==='queue')ink.drawer()
+ }
+ if(S.errors.length&&k==='studio'&&S.admin&& !$('.warning'))main.insertAdjacentHTML('afterbegin',`<p class="warning">Unavailable sections · ${esc(S.errors.join(', '))}</p>`);
+ hydrate()
+}
+function panel(content){
+ if(S.admin)return content;
+ const t=document.createElement('template');t.innerHTML=content;
+ for(const el of t.content.querySelectorAll('[data-cmd=edit],[data-cmd=studio]'))el.remove();
+ return t.innerHTML
+}
+const activeRecord=id=>ink.selected(ink.byId(id)).record;
+ink.attach({
+ ready:()=>opened&&S.ready,lookup:transport.lookup,info:transport.info,
+ skin:(item,v)=>v.cover?{...item,cover:v.cover}:item,
+ source:v=>mediaURL(v.record),autoplay:()=>prefs('autoplay')!==false,heard:transport.heard,
+ tick:transport.tick,sync:transport.sync,before,page,after,previous:()=>previous,label,panel,
+ permitted:cmd=>cmd==='studio'||(cmd==='edit'&&S.admin),
+ earlyName:()=>S.eras[0]?.name,
+ door(){
+  const era=S.eras[0];if(!era)return '';
+  const first=ink.library.find(item=>item.versions.some(v=>v.record._eras.includes(era)));
+  return `<a class="eraDoor" href="#era/${esc(era.id)}"><span>${ink.micro('chapter 01  /  '+(era.start_date||'eras'))}<strong>${esc(era.name)} ${ink.glyph('out',27)}</strong></span>${first?ink.cover(first):''}</a>`
+ }
+},{
+ menu:navigation,
+ preferences(){ink.modal.close();settings()},
+ studio(){ink.modal.close();go('studio')},
+ edit(id){try{requireAdmin();ink.modal.close();tools.edit(activeRecord(id).id)}catch(e){fail(e)}},
+ details(id){ink.modal.close();go('item/'+encodeURIComponent(activeRecord(id).id))},
+ notes(id){
+  const r=activeRecord(id);
+  const linked=S.rows.filter(x=>x.recording_id===r.id&&!playable(x));
+  ink.panel('recording notes',`<div class="copy">${esc(transport.info({record:r}).context||'No notes for this version.')}</div>
+   <div class="menu">${linked.map(x=>link('item/'+x.id,title(x))).join('')}${S.admin?ink.btn('edit','edit notes',undefined,id):''}</div>`)
+ }
+});
+
+function settings(){
+ dialog('listening',`<div class="form">${[['autoplay','Play the next recording'],['still','Reduce motion']].map(([k,t])=>`<label class="check"><input type="checkbox" data-pref="${k}" ${(k==='autoplay'?prefs(k)!==false:prefs(k))?'checked':''}>${t}</label>`).join('')}${btn('historyClear','Clear listening history','','text')}${S.user?btn('logout','Sign out','','text'):link('studio','Studio sign in →')}</div>`)
+}
+function auth(recover){
+ return `<section class="auth"><h1>${recover?'new password':'studio'}</h1><p>${recover?'Choose a new password for the signed-in account.':'Sign in with your archive administrator account.'}</p><form class="form" id="auth">${recover?'':'<label>Email<input autocomplete="email" type="email" name="email" required></label>'}<label>Password<input type="password" name="password" minlength="8" autocomplete="${recover?'new-password':'current-password'}" required></label><button class="primary">${recover?'change password':'sign in'}</button>${recover||!RELEASE?'':btn('reset','Forgot password?','','text')}<p id="authError" role="alert"></p></form></section>`
+}
+
+async function readFile(r){
+ const {mediaURL}=await import('./store.js');const p=$('.prose');
+ try{const response=await fetch(await mediaURL(r));if(!response.ok)throw Error();p.textContent=await response.text()}catch{p.textContent=r.notes||'This text file could not be loaded.'}
+}
+
+function options(id){
+ const r=row(id);
+ dialog(title(r),`<div class="menu">${link('item/'+id,'open details')}${playable(r)?btn('play',P.id===id&&!media.paused?'pause':'listen',id)+btn('add','add to queue',id):''}${btn('share','copy link',id)}${S.admin?btn('edit','edit',id)+(r.type==='audio'?btn('revision','add version',id):'')+btn('remove','remove…',id):''}</div>`)
+}
+const actions={
+
+ ...commands,...roomActions,close,settings,more:options,
+ historyClear(){prefs('history',[]);ink.browse.recent=[];try{localStorage.removeItem(ink.historyKey)}catch{}close();refresh();toast('History cleared')},
+ async share(id){await navigator.clipboard.writeText(location.origin+location.pathname+'#item/'+encodeURIComponent(id));toast('Link copied')},
+
+ catalog(){go('songs')},search(){ink.commands.search()},clear(){ink.commands.clear()},
+ year(id){document.getElementById('y'+id)?.scrollIntoView()},
+ playEra(id){
+  const used=new Set(),rows=S.rows.filter(r=>playable(r)&&r._eras.some(e=>e.id===id)&&!used.has(groupKey(r))&&used.add(groupKey(r)));
+  if(rows.length)return start(rows[0],rows.map(r=>r.id))
+ },
+ async logout(){stop();checked(await db.auth.signOut());go('home')},
+ async reset(){
+  if(!RELEASE)throw Error('Account changes disabled in preview.');const email=$('[name=email]');if(!email.reportValidity())return;
+  checked(await db.auth.resetPasswordForEmail(email.value,{redirectTo:location.origin+'/?recover=1'}));toast('Check your email for a recovery link.')
+ },
+ retry(){if(!window.supabase)return location.reload();return boot()}
+};
+document.addEventListener('click',async e=>{
+ const a=e.target.closest('a'),b=e.target.closest('[data-do]');
+
+ if(a){
+  if(a.target||e.defaultPrevented)return;
+  close();
+  if(a.hash===location.hash){e.preventDefault();ink.render()}
+  return
+ }
+ if(!b||b.disabled)return;
+ const {do:act,id}=b.dataset;
+ try{
+  if(modal.open&&b.closest('.menu'))close();
+  if(Object.hasOwn(actions,act)){
+   const result=await actions[act](id,b);
+   if(act==='play'&&row(id)?.type==='video'&&!modal.open)go('playing');
+   return result
+  }
+  requireAdmin();if(Object.hasOwn(tools,act))await tools[act](id,b)
+ }catch(err){fail(err)}
+});
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='auth')return;
+ e.preventDefault();const f=e.target,b=$('button',f);b.disabled=true;
+ try{
+  const fields=Object.fromEntries(new FormData(f));
+  if(fields.email){
+   checked(await db.auth.signInWithPassword(fields));await boot();
+   if(!S.admin)throw Error('This account does not have studio access.')
+  }else{if(!RELEASE)throw Error('Account changes disabled in preview.');checked(await db.auth.updateUser(fields));go('studio')}
+ }catch(err){const out=$('#authError');if(out)out.textContent=err.message;else fail(err)}
+ finally{b.disabled=false}
+});
+
+document.addEventListener('change',e=>{
+ if(e.target.dataset.pref){prefs(e.target.dataset.pref,e.target.checked);document.documentElement.classList.toggle('still',!!prefs('still'))}
+});
+document.addEventListener('keydown',e=>{
+
+ if(modal.open||ink.modal.open||e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,textarea,select,[contenteditable]'))return;
+ if(e.key==='ArrowLeft')$('.neighbors a:first-child')?.click();
+ if(e.key==='ArrowRight')$('.neighbors a:last-child')?.click()
+});
+let touch;
+main.addEventListener('touchstart',e=>{touch=e.target.closest('.photograph')?e.touches[0]:null},{passive:true});
+main.addEventListener('touchend',e=>{
+ if(!touch)return;
+ const x=e.changedTouches[0].clientX-touch.clientX,y=e.changedTouches[0].clientY-touch.clientY;
+ if(Math.abs(x)>55&&Math.abs(x)>Math.abs(y)*1.5)$(x>0?'.neighbors a:first-child':'.neighbors a:last-child')?.click();touch=null
+});
+
+window.addEventListener('redraw',()=>{if(opened)ink.render()});
+window.addEventListener('identityclear',()=>{
+ opened=false;previous='home';last='';close();modal.replaceChildren();leave();transport.reset()
+});
+async function boot(){
+ if(loading)return;loading=true;
+ try{
+  if(db)await load();else await connect(boot);
+  if(!location.hash&&initial.has('admin'))history.replaceState(null,'','#studio');
+
+  if(!S.ready)return;
+  transport.index();
+  await transport.covers();
+  if(!S.ready)return;
+  opened=true;ink.render();
+ }catch(e){
+  main.innerHTML=blank('Could not open the archive. '+e.message,btn('retry','try again','','primary'))
+ }finally{loading=false}
+}
+document.documentElement.classList.toggle('still',!!prefs('still'));
+window.addEventListener('load',boot,{once:true});

@@ -107,7 +107,7 @@ const painting=(()=>{
   const existing=paper.lastElementChild;
   let img;
   if(!cache.has(key)){
-   if(item.cover){img=new Image();img.src=item.cover;try{await img.decode()}catch{img=null}}
+   if(item.cover){img=new Image();if(/^https:/.test(item.cover))img.crossOrigin='anonymous';img.src=item.cover;try{await img.decode()}catch{img=null}}
    if(epoch!==ticket)return;
    await new Promise(resolve=>requestAnimationFrame(resolve));
    if(epoch!==ticket)return;

@@ -21,21 +21,23 @@ const ib=(cmd,label,icon,key='',size=21,cls='')=>btn(cmd,label,glyph(icon,size),
 const micro=t=>`<span class="micro">${esc(t)}</span>`;
 const dots=`<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
 const A=$('#audio'),main=$('#main'),modal=$('#dialog'),dock=$('#dock');
+const connected=$('#data').hasAttribute('data-connected');
+let archive;
 const library=JSON.parse($('#data').textContent),names=['unlock','ucla','a train let me down','how much?','saving','pressed'];
-const byId=id=>library.find(item=>item.id===id);
+const byId=id=>archive?.lookup(id)||library.find(item=>item.id===id);
 const originalName=name=>library.find(x=>x.name.toLowerCase()===name);
 const selection=names.map(originalName).filter(Boolean);
 const eraItems=['a train let me down','come back'].map(originalName).filter(Boolean);
-const total=library.reduce((a,x)=>x.versions.length+a,0);
+let total=library.reduce((a,x)=>x.versions.length+a,0);
 const selectionIDs=selection.map(x=>x.id);
 const ui={scene:'home',previous:'home',panel:'',search:'',filter:'all',order:'recent',limit:40,admin:false};
 const player={item:null,v:null,list:[],ticket:0,error:'',pending:false};
 const setting='akrasia.ink.proof.v1';
 function prefs(){try{return JSON.parse(localStorage.getItem(setting)||'{}')}catch{return {}}}
-const drafts=prefs();
-const proof=item=>drafts[item.id]||{};
+const drafts=connected?{}:prefs();
+const proof=item=>archive?archive.info(selected(item)):drafts[item.id]||{};
 const title=item=>proof(item).title||item.name;
-const skin=item=>proof(item).art?{...item,cover:proof(item).art}:item;
+const skin=item=>archive?archive.skin(item,selected(item)):proof(item).art?{...item,cover:proof(item).art}:item;
 const dateRange=item=>[item.versions.at(-1).date,item.versions[0].date].filter(Boolean);
 const current=()=>selection[0]||prints[0];
 const newest=item=>item.versions[0];
@@ -108,7 +110,7 @@ function playing(){
  const item=player.item;
  if(!item)return empty('Choose a recording to listen.',`<a href="#songs">browse songs ${glyph('right',18)}</a>`);
  const v=player.v;
- return `<section class="listening"><div class="playerTop">${btn('min','minimize',glyph('down',23)+' minimize','','under')}${artSwitch(item)}${ib('edit','edit this recording','edit',item.id,18)}</div>
+ return `<section class="listening"><div class="playerTop">${btn('min','minimize',glyph('down',23)+' minimize','','under')}${artSwitch(item)}${!connected||ui.admin?ib('edit','edit this recording','edit',item.id,18):''}</div>
  ${sleeve(item)}<div class="controls">
  <div class="kicker">${dots}${micro('angel   /   '+when(v.date))}</div>
  ${headline(title(item))}
@@ -146,12 +148,13 @@ function tick(){
   const amp=v.peaks[Math.floor(v.peaks.length*t/(A.duration||v.duration||1))]||0;
   $('#paper').style.setProperty('--intensity',amp/100)
  }
+ archive?.tick(t);
  const active=$$('[data-cue]').filter(b=>+b.dataset.cue<=t).at(-1);
  $$('[data-cue]').forEach(b=>b.classList.toggle('current',b===active))
 }
 function state(){
  document.body.classList.toggle('running',!A.paused);
- syncPigment();syncArtwork();
+ syncPigment();syncArtwork();archive?.sync();
  $$('[data-cmd=sample]').forEach(el=>{
   const [item,v]=splitKey(el.dataset.key);
   const active=isPlaying(item)&&player.v===v;
@@ -182,7 +185,8 @@ function playControl(){
 function render(){
  const target=location.hash.slice(1)||'home';
  if(target==='playing'&&ui.scene!=='playing')ui.lastScroll=scrollY;
- const scene=['home','songs','playing','era'].includes(target)?target:'home';
+ if(archive&&!archive.ready())return;
+ const scene=archive?archive.before(target):['home','songs','playing','era'].includes(target)?target:'home';
  if(scene!==ui.scene&&ui.scene!=='playing')ui.previous=ui.scene;
  const changed=scene!==ui.scene||!main.firstChild;
  const resume=ui.scene==='playing'&&scene===ui.previous&&changed;
@@ -196,11 +200,12 @@ function render(){
  mural.emphasize(-1);
  if(scene==='home')mural.mount(prints.map(skin));
  else if(scene==='playing'&&player.item)painting.show(skin(player.item));
- else if(scene==='era')painting.show(skin(eraItems[0]));
- main.innerHTML=({home,songs,era,playing})[scene]();
+ else if(!connected&&scene==='era')painting.show(skin(eraItems[0]));
+ main.innerHTML=archive?.page(scene)??({home,songs,era,playing})[scene]();
  if(scene==='songs')results();
  document.title=(scene==='playing'&&player.item?title(player.item)+' · ':'')+signatureText();
  updateDock();state();
+ archive?.after(scene);
  if(changed){
   window.scrollTo(0,resume&&scene!=='home'?ui.lastScroll||0:0);main.focus({preventScroll:true});
   main.classList.remove('enter','transfer');void main.offsetHeight;
@@ -245,7 +250,7 @@ function playVersion(k,inspect=false,compareHere=false){
 function navigatePlayer(){
  if(ui.scene!=='playing')visit('playing');
 }
-function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
+async function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
  const ticket=++player.ticket;
  const swap=player.item===item;
  if(!swap)player.heard=false;
@@ -258,22 +263,17 @@ function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
   player.list=[...new Set(queue)]
  }
  if(!player.list.includes(item.id))player.list.unshift(item.id);
- A.src=v.ref;
- const seek=()=>{if(player.ticket===ticket&&at>0)A.currentTime=at<A.duration?at:0};
- A.addEventListener('loadedmetadata',seek,{once:true});
- if(!paused)A.play().catch(err=>{
-  if(player.ticket!==ticket||err.name==='AbortError')return;
-  player.pending=false;state();status(err.name==='NotAllowedError'?'Press play to resume.':'This file could not be opened. Choose another take.')
- });else{A.load();player.pending=false}
+ A.removeAttribute('src');
+ if(archive)A.load();
  if(modal.open)modal.close();
  if(open&&ui.scene!=='playing')navigatePlayer();
  else if(ui.scene==='playing'){
-  if(!swap)painting.show(skin(item));else if(!still())$('#paper').animate([{filter:'brightness(1)'},{filter:'brightness(1.18)',offset:.32},{filter:'brightness(1)'}],{duration:750});
+  if(!swap||archive)painting.show(skin(item));else if(!still())$('#paper').animate([{filter:'brightness(1)'},{filter:'brightness(1.18)',offset:.32},{filter:'brightness(1)'}],{duration:750});
   const persist=$('.controls'),focus=document.activeElement?.dataset.cmd;
   if(persist){
    const next=document.createElement('div');next.innerHTML=playing();
    main.classList.remove('enter','transfer');
-   if(!swap){
+   if(!swap||archive){
     $('.playerTop').replaceWith($('.playerTop',next));
     $('.sleeve')?.remove();
     const art=$('.sleeve',next);
@@ -285,7 +285,20 @@ function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
    if(!still())$(swap?'.progress':'.controls').animate([{transform:'translateY(9px)',opacity:.36},{transform:'translateY(0)',opacity:1}],{duration:280});
    if(focus)$(`.controls [data-cmd="${focus}"]`)?.focus({preventScroll:true})
   }else render()
- }else refreshSelection()
+ }else refreshSelection();
+ try{
+  const ref=archive?await archive.source(v):v.ref;
+  if(ticket!==player.ticket)return;
+  if(!ref)throw Error('Missing file');
+  A.src=ref;
+  if(at>0)A.addEventListener('loadedmetadata',()=>{if(player.ticket===ticket)A.currentTime=at<A.duration?at:0},{once:true});
+  if(paused){A.load();player.pending=false;state()}
+  else await A.play()
+ }catch(err){
+  if(player.ticket!==ticket||err.name==='AbortError')return;
+  player.pending=false;player.error=err.name==='NotAllowedError'?'Press play to resume.':'This file could not be opened. Choose another take.';
+  status(player.error);state()
+ }
 }
 function refreshSelection(){
  if(ui.scene==='songs'&&!$('.compare'))results();
@@ -297,17 +310,18 @@ function stop(){
 }
 function step(n,auto=false){
  const q=player.list,i=q.indexOf(player.item?.id)+n;
- if(!q.length||auto&&i>=q.length)return;
+ if(!q.length||auto&&(i>=q.length||archive?.autoplay()===false))return;
  const next=byId(q[(i+q.length)%q.length]);
  start(next,player.takes?.get(next.id)||newest(next),{open:false})
 }
-A.addEventListener('playing',()=>{player.pending=false;player.heard=true;heard();state()});
+A.addEventListener('playing',()=>{player.pending=false;player.heard=true;heard();archive?.heard(player.v);state()});
 A.addEventListener('pause',state);
 A.addEventListener('timeupdate',tick);A.addEventListener('durationchange',tick);
 A.addEventListener('ended',()=>step(1,true));
-A.addEventListener('error',()=>{if(A.getAttribute('src')){player.pending=false;state();status('Recording unavailable. Try another version.')}});
+A.addEventListener('error',()=>{if(A.getAttribute('src')){player.pending=false;player.error='Recording unavailable.';state();status('Recording unavailable. Try another version.')}});
 function toggle(){
  if(!player.item)return;
+ if(A.paused&&(!A.getAttribute('src')||A.error))return start(player.item,player.v,{open:false});
  if(A.paused)A.play().catch(()=>status('Cannot play this take. Try a different version.'));
  else A.pause()
 }
@@ -317,9 +331,10 @@ function playItem(item,autoplay=true){
  start(item,selected(item),{queue:q,paused:!autoplay,open:true})
 }
 function panel(label,content,mode=''){
+ if(archive)content=archive.panel(content);
  const was=modal.open;
  modal.className=mode;
- modal.innerHTML=`<div class="panelTop"><h2 id="dialogTitle">${esc(label)}</h2>${ib('close','close','cross')}</div><div class="panelBody">${content}</div>`;
+ modal.innerHTML=`<div class="panelTop"><h2 id="${connected?'inkDialogTitle':'dialogTitle'}">${esc(label)}</h2>${ib('close','close','cross')}</div><div class="panelBody">${content}</div>`;
  syncPigment();
  if(!was)modal.showModal();
  modal.scrollTop=0;
@@ -338,7 +353,7 @@ function details(item){
  panel('recording details',`<div class="identity">${cover(item)}<div><h3>${esc(title(item))}</h3>${micro(versions(item))}</div></div>
  <dl><dt>artist</dt><dd>angel</dd><dt>first take</dt><dd>${when(item.versions.at(-1).date)}</dd><dt>latest</dt><dd>${when(newest(item).date)}</dd>${d.credits||item.credits?`<dt>credits</dt><dd>${esc(d.credits??item.credits)}</dd>`:''}</dl>
  ${d.context?`<p class="copy">${esc(d.context)}</p>`:''}
- <div class="menu">${btn('takes','versions','versions '+glyph('right',17),item.id)}${btn('edit','edit recording','edit recording '+glyph('edit',17),item.id)}${eraItems.includes(item)?'<a href="#era">before akrasia ↗</a>':''}</div>`)
+ <div class="menu">${btn('takes','versions','versions '+glyph('right',17),item.id)}${btn('edit','edit recording','edit recording '+glyph('edit',17),item.id)}${!connected&&eraItems.includes(item)?'<a href="#era">before akrasia ↗</a>':''}</div>`)
 }
 function drawer(){
  panel('queue',player.list.map((id,i)=>`<div class="queueRow ${player.item.id===id?'active':''}">${btn('queued',title(byId(id)),cover(byId(id))+`<span>${esc(title(byId(id)))}</span>`,id)}${i?ib('raise','move up','up',id,18):''}${player.item.id!==id?ib('drop','remove from queue','cross',id,17):dots}</div>`).join(''))
@@ -357,7 +372,7 @@ function lines(item){
  panel('lyrics',content?`<div class="lyrics">${content.split('\n').map(l=>{
   const m=l.match(/^\[(\d+):([\d.]+)\]\s*(.*)/);
   return m?`<button type="button" data-cmd="cue" data-cue="${60*+m[1]+Number(m[2])}">${esc(m[3])}</button>`:`<p>${esc(l)}</p>`
- }).join('')}</div>`:empty('Lyrics are unavailable in this backup.',btn('edit','add draft lyrics','add draft lyrics',item.id)));
+ }).join('')}</div>`:empty(connected?'No lyrics for this recording.':'Lyrics are unavailable in this backup.',btn('edit','add draft lyrics','add draft lyrics',item.id)));
  tick()
 }
 function editor(item){
@@ -425,7 +440,7 @@ const commands={
   if(same&&player.v===v){modal.close();return navigatePlayer()}
   start(item,v,{at:same?A.currentTime:0,paused:same?A.paused:false,queue:same?player.list:routeQueue()})
  },
- min:()=>visit(ui.previous),expand:navigatePlayer,prev:()=>step(-1),next:()=>step(1),stop,
+ min:()=>visit(archive?.previous()||ui.previous),expand:navigatePlayer,prev:()=>step(-1),next:()=>step(1),stop,
  loop(id,el){A.loop=!A.loop;el.classList.toggle('lit',A.loop);el.setAttribute('aria-pressed',A.loop);status(A.loop?'repeat on':'repeat off')},
  mute(id,el){A.muted=!A.muted;el.innerHTML=glyph(A.muted?'mute':'sound',19)},
  queue:drawer,queued(id){start(byId(id),player.takes?.get(id)||selected(byId(id)),{queue:player.list})},
@@ -435,13 +450,16 @@ const commands={
 };
 document.addEventListener('click',e=>{
  const link=e.target.closest('a'),el=e.target.closest('[data-cmd]');
+ if(connected&&(e.defaultPrevented||!archive?.ready()||link?.target||link?.closest('#modal,.archivePage')))return;
  if(link){if(link.classList.contains('skip')){e.preventDefault();main.focus();return}if(modal.open)modal.close();if(link.hash&&!e.metaKey&&!e.ctrlKey){e.preventDefault();if(link.hash==='#songs')navigateCollection();else visit(link.hash.slice(1))}return}
  if(!el)return;
  const cmd=el.dataset.cmd;
+ if(connected&&['discard','reset','studio','edit'].includes(cmd)&&!archive.permitted(cmd))return;
  if(Object.hasOwn(commands,cmd))commands[cmd](el.dataset.key,el)
 });
 document.addEventListener('input',e=>{
  const el=e.target;
+ if(connected&&el.closest('#modal,.archivePage'))return;
  if(el.id==='search'){
   if(!ui.search&&el.value){browse.month='';browse.view='discover';ui.filter='all';ui.order='recent'}
   ui.search=el.value;ui.limit=32;browse.group='';results();state()
@@ -458,6 +476,7 @@ document.addEventListener('keydown',e=>{
  if(e.target.id==='search'&&e.key==='Enter'&&ui.search.trim()){
   e.preventDefault();$('#result .rowTitle')?.click();return
  }
+ if(connected&&(!archive?.ready()||$('#modal').open))return;
  if(modal.open||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(e.key==='/'){e.preventDefault();commands.search()}
  if(e.key===' '&&!e.target.closest('a,button,summary')&&player.item){e.preventDefault();toggle()}
@@ -470,9 +489,9 @@ document.addEventListener('touchend',e=>{
  if(!touch)return;const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;
  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)stepPrint(dx>0?-1:1);touch=null
 });
-prepareCollection();
+if(!connected)prepareCollection();
 bindReactions();
 history.scrollRestoration='manual';
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',()=>{if(!connected||archive?.ready())render()});
 window.addEventListener('pagehide',()=>A.pause());
-render();
+if(!connected)render();

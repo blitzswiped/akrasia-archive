@@ -85,10 +85,19 @@ const mural=(()=>{
    const el=document.createElement('div');
    el.className='print print'+i;el.dataset.work=item.id;
    sheets.push(el);wall.append(el);
-   const img=new Image();img.src=item.cover;
+   const fallback=()=>{
+    if(gen!==run)return;
+    const page=makeCanvas(480),ctx=page.getContext('2d');
+    ctx.fillStyle='#111';ctx.fillRect(0,0,480,480);
+    ctx.fillStyle='#ddd';ctx.textAlign='center';ctx.font='bold 112px Akrasia, sans-serif';
+    ctx.fillText(title(item),240,265,390);
+    develop(el,page,i,first)
+   };
+   if(!item.cover){fallback();continue}
+   const img=new Image();if(/^https:/.test(item.cover))img.crossOrigin='anonymous';img.src=item.cover;
    img.decode().then(()=>requestAnimationFrame(()=>{
     if(gen===run)develop(el,img,i,first)
-   })).catch(()=>el.remove())
+   })).catch(fallback)
   }
  }
  function emphasize(i){

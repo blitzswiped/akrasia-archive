@@ -51,7 +51,7 @@ function bindReactions(){
   const pic=skin(item).cover;
   const n=echo.width;
   if(pic){
-   const img=new Image();img.src=pic;
+   const img=new Image();if(/^https:/.test(pic))img.crossOrigin='anonymous';img.src=pic;
    try{await img.decode()}catch{return}
    if(seq!==epoch)return;
    ctx.drawImage(img,0,0,n,n)

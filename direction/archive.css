@@ -1,0 +1,71 @@
+.archivePage,#modal{--paper:#090909;--ink:#fafafa;--accent:#eee;--quiet:#aaa;--space:var(--edge);--rail:0px;--line:#ffffff30;letter-spacing:-.016em}
+.archivePage{max-width:1530px;min-height:75svh;margin:auto;padding:1vh 0 max(52px,8vh)}
+.secondaryPage #field{opacity:0}
+.secondaryPage[data-scene=era] #field{opacity:.24}
+.secondaryPage #mural{opacity:0}
+#modal{height:100dvh;max-height:100dvh;background:#111;--paper:#111;border-left:1px solid var(--line);color:var(--ink);padding:0 26px max(22px,var(--safe));width:min(510px,100%)}
+#modal.wide{width:min(735px,100%)}
+#modal::backdrop{background:#000b}
+#notice{position:fixed;left:var(--edge);bottom:calc(var(--foot) + 20px);color:black;padding:15px 25px;background:white;z-index:10;max-width:80vw}
+#notice:empty{display:none}
+.archivePage .ib:hover,#modal .ib:hover,.archivePage .track:hover,.archivePage .moment:hover{background:#ffffff10;color:white}
+.archivePage .primary:hover,#modal .primary:hover{background:#c9c9c9;color:black}
+.archivePage .text:hover,#modal .text:hover{color:#ddd}
+.archivePage .pageHead{padding:clamp(30px,5.2svh,80px) 0}
+.archivePage .pageHead h1,.archivePage .banner h1{font-size:clamp(52px,8.4vw,148px);font-weight:590;letter-spacing:-.075em}
+.archivePage time,.archivePage small,#modal small,.archivePage .stamp{font:13px/1.5 var(--mono);letter-spacing:-.02em;color:#bcbcbc}
+.archivePage .art,#modal .art{background:#1a1a1a}
+.archivePage .art i,#modal .art i{display:none}
+.archivePage .art:not(:has(img)):not(.lost):before,#modal .art:not(:has(img)):not(.lost):before{content:"";position:absolute;inset:25%;border:1px solid #fff3;border-radius:100%;box-shadow:0 0 0 5px #ffffff08,0 0 0 10px #ffffff08}
+.archivePage :is(.chapters,.track,.record) .art img,#modal .track .art img{filter:grayscale(1);transition:filter .5s,transform .7s var(--ease)}
+.archivePage :is(a:hover,a:focus-visible,.record .art:hover,.track:has([data-active=true])) .art img,.archivePage .record .art:hover img,.archivePage .record:has([data-active=true]) .art img,#modal .art:hover img{filter:none}
+.archivePage .chapters>a{padding:clamp(14px,2.8vw,50px) 0;gap:4vw}
+.archivePage .chapters .art{aspect-ratio:1.6}
+.archivePage .chapters h2,.archivePage .record h1,.archivePage .reader h1{letter-spacing:-.069em}
+.archivePage .banner .art{background:#131313}
+.archivePage .reader{max-width:720px}
+.archivePage .reader .prose{font-size:clamp(20px,1.8vw,28px);line-height:1.56;letter-spacing:-.012em;white-space:pre-wrap}
+.archivePage .notebook a:hover h2,.archivePage .journal .day a:hover h3{text-decoration:underline;text-underline-offset:.13em;text-decoration-thickness:1px}
+.archivePage .journal section>h2{color:white;letter-spacing:-.07em}
+.archivePage .moment h3{font-size:clamp(25px,3.2vw,52px)}
+.archivePage .track .art{max-width:75px}
+.archivePage .record .art img,.archivePage .viewer .photograph img{object-fit:contain}
+.archivePage #lines{display:grid;padding:30px 0;gap:9px;font-size:clamp(20px,2.6vw,38px)}
+.archivePage #lines button{color:#aaa;justify-content:start;text-align:left}
+.archivePage #lines .current,.archivePage #lines button:hover{color:white}
+.archivePage .venue .lights{background:transparent}
+.archivePage .venue .bill{min-height:38svh}
+.archivePage .venue h1{font-size:clamp(110px,17vw,300px)}
+.archivePage .venue .bill small{color:#eee}
+#modal .form label,.archivePage .form label{gap:6px;min-width:0}
+#modal .form,#modal fieldset{min-width:0}
+#modal .form :is(input:not([type=checkbox],[type=radio]),select,textarea),.archivePage :is(input:not([type=checkbox],[type=radio]),select,textarea){background:#141414;color:white;border:1px solid #fff4;padding:12px 10px;max-width:100%;border-radius:0}
+#modal .form :is(input,textarea,select):focus-visible,.archivePage :focus-visible,#modal :focus-visible{outline:2px solid white;outline-offset:3px}
+#modal .form label.check{gap:12px}
+#modal .commit{padding-bottom:max(16px,var(--safe));flex-wrap:wrap}
+#modal .dialogHead{padding-top:max(16px,env(safe-area-inset-top))}
+#modal .dialogHead h2{font-size:30px}
+#modal .form details>summary{border-top:1px solid var(--line);padding-block:16px;cursor:pointer}
+.archivePage .workspace aside a[aria-current],.archivePage .workspace aside a:hover{color:white;text-decoration:underline;text-underline-offset:.18em}
+.archivePage .workspace aside a{color:#aaa}
+.archivePage .warning,#modal .warning,#modal #problem:not(:empty){color:#ffb9ac;background:#371a16;padding:14px}
+.connectedMenu .routes a{font-size:clamp(26px,4.5vh,46px);padding-block:8px;min-height:52px}
+.connectedMenu .options a{white-space:nowrap}
+#transport{position:absolute;left:0;width:46%;top:65px;bottom:40px;z-index:1}
+#transport video{width:100%;height:100%;object-fit:contain}
+.listening:has(#transport:not([hidden])) :is(.sleeve,.artSwitch){visibility:hidden}
+@media(max-width:680px) and (min-height:521px),(max-width:560px){
+ #transport{width:100%;top:48px;bottom:auto;height:calc(100% - 460px);min-height:90px;max-height:39svh}
+ .listening:has(#transport:not([hidden])){padding-top:50px;flex-direction:column;gap:16px}
+ .listening:has(#transport:not([hidden])) .sleeve{display:none}
+ .listening #transport{position:relative;top:auto;flex:1 0 110px}
+ #transport video{position:absolute;inset:0}
+ .archivePage .pageHead h1{font-size:clamp(42px,13vw,78px)}
+ .archivePage .banner h1{font-size:15vw}
+ .archivePage .chapters>a{gap:12px}
+ .archivePage .venue .bill{min-height:0;margin-top:18px}
+ .archivePage .workspace aside{flex-wrap:wrap;overflow:visible;gap:5px 15px;font-size:17px}
+ #modal{padding-inline:5vw}
+ .archivePage .workspace .credit,.archivePage .workspaceBar{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){.archivePage *{transition:none!important;animation:none!important}}
