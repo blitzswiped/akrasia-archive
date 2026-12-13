@@ -16,7 +16,6 @@ const icons={
  disc:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M14.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0M6 11Q7 7 11 6M13 18Q17 17 18 13'
 };
 const glyph=(k,w=21)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true" fill="${['play','pause','next','prev'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="${icons[k]}"/></svg>`;
-const logo=`<svg width="38" height="32" viewBox="0 0 42 32" fill="currentColor" aria-hidden="true"><path d="M0 29 14 3H21L7 29ZM11 29 25 3H32L18 29ZM22 29 30 14 38 29Z"/></svg>`;
 const btn=(cmd,label,html=esc(label),key='',cls='')=>`<button type="button" data-cmd="${cmd}" data-key="${esc(key)}" class="${cls}" aria-label="${esc(label)}" title="${esc(label)}">${html}</button>`;
 const ib=(cmd,label,icon,key='',size=21,cls='')=>btn(cmd,label,glyph(icon,size),key,'icon '+cls);
 const micro=t=>`<span class="micro">${esc(t)}</span>`;
@@ -49,7 +48,7 @@ const empty=(text,inner='')=>`<div class="empty"><p>${esc(text)}</p>${inner}</di
 function cover(item,cls=''){
  const pic=skin(item).cover;
  const bars=selected(item).peaks;
- return `<span class="cover ${cls}">${pic?`<img alt="" src="${pic}" draggable="false"/>`:`<svg viewBox="0 0 100 100" aria-hidden="true">${bars.filter((_,i)=>i%5===0).map((y,i)=>`<path d="M${6+i*2} ${50-y/3}v${y*2/3}" stroke="currentColor"/>`).join('')}</svg>`}</span>`
+ return `<span class="cover ${cls}" data-work="${esc(item.id)}">${pic?`<img alt="" src="${pic}" draggable="false"/>`:`<svg viewBox="0 0 100 100" aria-hidden="true">${bars.filter((_,i)=>i%5===0).map((y,i)=>`<path d="M${6+i*2} ${50-y/3}v${y*2/3}" stroke="currentColor"/>`).join('')}</svg>`}</span>`
 }
 function headline(text,tag='h1'){
  const n=Math.max(1,Math.min(2.65,Math.max(...text.split(' ').map(t=>t.length/7),text.length/15)));
@@ -134,6 +133,7 @@ function tick(){
 }
 function state(){
  document.body.classList.toggle('running',!A.paused);
+ syncPigment();
  $$('[data-cmd=sample]').forEach(el=>{
   const [item,v]=splitKey(el.dataset.key);
   const active=isPlaying(item)&&player.v===v;
@@ -181,7 +181,7 @@ function render(){
  else if(scene==='era')painting.show(skin(eraItems[0]));
  main.innerHTML=({home,songs,era,playing})[scene]();
  if(scene==='songs')results();
- document.title=(scene==='home'?'':(scene==='playing'&&player.item?title(player.item):scene)+' / ')+'akrasia / archive';
+ document.title=(scene==='playing'&&player.item?title(player.item)+' · ':'')+signatureText();
  updateDock();state();
  if(changed){
   window.scrollTo(0,resume&&scene!=='home'?ui.lastScroll||0:0);main.focus({preventScroll:true});
@@ -208,7 +208,7 @@ function compare(n){
  box.innerHTML=pairView();
  const item=chosenPair();
  browse.routes[0]=item.id;
- painting.show(skin(item));
+ painting.show(skin(item));state();
  if(!still())box.animate([{opacity:.4,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:350});
  $(n<0?'[data-cmd=pairPrev]':'[data-cmd=pairNext]',box).focus({preventScroll:true})
 }
@@ -255,7 +255,7 @@ function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
    const next=document.createElement('div');next.innerHTML=playing();
    main.classList.remove('enter','transfer');
    $('.playerTop [data-cmd=edit]').dataset.key=item.id;
-   document.title=title(item)+' / akrasia / archive';
+   document.title=title(item)+' · '+signatureText();
    persist.replaceWith($('.controls',next));
    state();
    if(!still())$(swap?'.progress':'.controls').animate([{transform:'translateY(9px)',opacity:.36},{transform:'translateY(0)',opacity:1}],{duration:280});
@@ -296,6 +296,7 @@ function panel(label,content,mode=''){
  const was=modal.open;
  modal.className=mode;
  modal.innerHTML=`<div class="panelTop"><h2 id="dialogTitle">${esc(label)}</h2>${ib('close','close','cross')}</div><div class="panelBody">${content}</div>`;
+ syncPigment();
  if(!was)modal.showModal();
  modal.scrollTop=0;
  $('.panelTop button',modal).focus({preventScroll:true})
@@ -324,7 +325,7 @@ function more(item){
 function menu(){
  const doors=[['home','home'],['songs','songs'],['era','eras']];
  if(player.item)doors.push(['playing','now playing']);
- panel('akrasia / archive',`<div class="routes">${doors.map(([k,t],i)=>`<a href="#${k}" ${ui.scene===k?'aria-current="page"':''}>${micro(pad(i+1))} <span>${t}</span>${glyph('out',21)}</a>`).join('')}</div>
+ panel(signatureText(),`<div class="routes">${doors.map(([k,t],i)=>`<a href="#${k}" ${ui.scene===k?'aria-current="page"':''}>${micro(pad(i+1))} <span>${t}</span>${glyph('out',21)}</a>`).join('')}</div>
  <div class="options">${btn('search','search songs',glyph('search',18)+' search songs')}${btn('studio',ui.admin?'leave studio preview':'studio preview')}${btn('motion',still()?'motion reduced':'reduce motion')}</div>`,'map');
 }
 function lines(item){

@@ -26,14 +26,47 @@ function heard(){
 }
 const number=n=>n.toLocaleString('en-US');
 const monthName=(ym,long=false)=>new Date(ym+'-01T12:00:00').toLocaleString('en-US',{month:long?'long':'short'}).toLowerCase();
+const sectionName=()=>({home:'archive',songs:'songs',era:'eras',playing:'music'})[ui.scene];
+const signatureText=()=>'akrasia / '+sectionName();
+let resolveTimer;
+function resolveSection(el,next){
+ const prior=el.textContent;
+ if(next===prior)return;
+ clearTimeout(resolveTimer);
+ const width=el.offsetWidth;
+ el.textContent=next;
+ delete el.dataset.frame;
+ if(!prior||still())return;
+ // As in the original archive, settle the destination from left to right.
+ // Keep a real, stable section label behind the transient glyphs.
+ const glyphs='0123456789abcdefghijklmnopqrstuvwxyz._';
+ const random=rng(73+next.charCodeAt(0));
+ const end=el.offsetWidth;
+ el.animate([{width:width+'px'},{width:end+'px'}],{duration:245,easing:'cubic-bezier(.2,.75,.2,1)'});
+ let frame=0;
+ function draw(){
+  if(still()||++frame>=7){delete el.dataset.frame;return}
+  const fixed=Math.ceil(next.length*frame/7);
+  el.dataset.frame=next.slice(0,fixed)+Array.from(next.slice(fixed),()=>glyphs[Math.floor(random()*glyphs.length)]).join('');
+  resolveTimer=setTimeout(draw,25)
+ }
+ draw()
+}
 function mast(){
- const root=ui.scene==='home';
- $('#mast').innerHTML=`<div class="signature">
- ${btn('menu','archive menu',logo+'<span>akrasia <em>/</em> archive</span>'+glyph('down',16),'','brand')}
- ${root?'':ib('search','search songs','search','',20)}
- ${ui.admin?btn('studio','leave editor','studio · on','','under'):''}</div>
- ${root?`<nav aria-label="archive"><a class="under" href="#songs">songs ${glyph('out',16)}</a><a class="under" href="#era">eras ${glyph('out',16)}</a>${btn('search','search songs','search '+glyph('search',16),'','under')}</nav>`:''}`;
- $('#mast .brand').setAttribute('aria-haspopup','dialog')
+ const root=ui.scene==='home',head=$('#mast');
+ if(!$('.signature',head)){
+  head.innerHTML=`<div class="signature">
+  <button type="button" data-cmd="menu" class="brand" aria-haspopup="dialog"><span>akrasia <em>/</em> <span class="sectionName"></span></span>${glyph('down',16)}</button>
+  ${ib('search','search songs','search','',20)}${btn('studio','leave editor','studio · on','','under')}</div>
+  <nav aria-label="archive"><a class="under" href="#songs">songs ${glyph('out',16)}</a><a class="under" href="#era">eras ${glyph('out',16)}</a>${btn('search','search songs','search '+glyph('search',16),'','under')}</nav>`
+ }
+ const brand=$('.brand',head);
+ brand.setAttribute('aria-label',signatureText()+', archive menu');
+ brand.title='archive menu';
+ resolveSection($('.sectionName',brand),sectionName());
+ $('nav',head).hidden=!root;
+ $('.signature [data-cmd=search]',head).hidden=root;
+ $('[data-cmd=studio]',head).hidden=!ui.admin;
 }
 function calendarStrip(){
  const months=[...calendar.keys()].filter(ym=>ym.startsWith(browse.year)).sort();

@@ -4,8 +4,16 @@
 .signature .brand{min-height:44px;color:white;gap:12px;text-shadow:0 1px 9px #0009}
 .signature .brand svg:last-child{width:16px;opacity:.75;transition:transform .4s var(--ease)}
 .signature .brand:hover svg:last-child{transform:translateY(3px)}
-.signature .brand svg:first-child{transition:transform .5s var(--ease)}
-.signature .brand:hover svg:first-child{transform:skewX(-12deg)}
+.sectionName{display:inline-block;vertical-align:bottom;position:relative;white-space:nowrap;overflow:clip}
+.sectionName[data-frame]{color:transparent;text-shadow:none}
+.sectionName[data-frame]:after{content:attr(data-frame);position:absolute;inset:0;color:#fff}
+.print,#paper canvas,.cover:where(:not(.fullArt):not(.artPreview)){filter:grayscale(1);transition:filter .55s var(--ease)}
+.print:is(.inPlay,.litPrint),#paper:is(.inPlay,.overArt) canvas,.cover:is(.inPlay,:hover),
+:is(.row,.queueRow,.compare):is(:hover,:focus-within) .cover,
+:is(a,button):is(:hover,:focus-visible) .cover{filter:grayscale(0)}
+body:has([data-cmd=art]:is(:hover,:focus-visible)) #paper canvas{filter:grayscale(0)}
+.cover.fullArt,.cover.artPreview{filter:none}
+.row .cover{transition:filter .55s var(--ease),transform .5s var(--ease)}
 #mast nav{display:flex;flex-direction:column;position:absolute;top:calc(100% - 9px);left:var(--edge);align-items:flex-start;gap:0;transform:none}
 #mast nav .under{padding:0;font-size:clamp(17px,1.43vw,23px);line-height:1.1;letter-spacing:-.023em;min-height:clamp(37px,4.6vh,55px);gap:8px;font-weight:470;color:#ececec}
 #mast nav .under svg{color:#adadad}
@@ -20,7 +28,7 @@
 [data-scene=home] #mural{opacity:1;transform:scale(1)}
 [data-scene=home] #field,[data-scene=home] #shade{opacity:0}
 [data-scene=home] #environment:after{background:linear-gradient(180deg,#06060688,transparent 38%,transparent 62%,#07070777 76%,#070707 92%),linear-gradient(125deg,#070707b3 3%,transparent 26%);height:100%}
-.print{position:absolute;left:var(--px);top:var(--py);width:var(--size);aspect-ratio:1;transform:translate3d(calc(-50% + var(--mx,0px)),calc(-50% + var(--my,0px)),0);transition:transform 1.7s var(--ease),opacity .74s;will-change:transform}
+.print{position:absolute;left:var(--px);top:var(--py);width:var(--size);aspect-ratio:1;transform:translate3d(calc(-50% + var(--mx,0px)),calc(-50% + var(--my,0px)),0);transition:transform 1.7s var(--ease),opacity .74s,filter .62s var(--ease);will-change:transform}
 .print canvas{width:100%;height:100%;position:absolute;inset:0;transition:opacity .9s var(--ease),transform 1.7s var(--ease)}
 .print canvas:first-child{opacity:0;transform:scale(.94)}
 .print.printed canvas:first-child{opacity:.46;transform:scale(1)}
@@ -28,7 +36,7 @@
 .print1{--px:43%;--py:38%;--size:min(59vw,105svh);z-index:2}
 .print2{--px:79%;--py:25%;--size:min(72vw,110svh);z-index:0}
 .print3{--px:77%;--py:48%;--size:min(50vw,94svh);z-index:3}
-.inspecting .print:not(.litPrint){opacity:.68}
+.inspecting .print:not(.litPrint):not(.inPlay){opacity:.68}
 .print.litPrint canvas:first-child{transform:scale(1.095);opacity:.95}
 .print.litPrint canvas:last-child{transform:scale(1.035)}
 .portrait{height:calc(100svh - var(--head) - var(--foot) - var(--safe));min-height:480px;position:relative;display:flex;align-items:flex-end;padding-bottom:clamp(26px,5svh,70px)}
@@ -78,7 +86,6 @@
  #mast nav{top:100%;left:var(--edge)}
  .signature{gap:6px}
  .signature .brand{gap:8px}
- .signature .brand svg:first-child{width:30px}
  .signature .under{font-size:12px}
  #mast nav .under{min-height:38px;font-size:16px}
  .portrait{min-height:407px;padding-bottom:max(24px,2.8svh)}

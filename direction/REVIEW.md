@@ -12,6 +12,12 @@ Open [Akrasia-Ink.html](../local-proof/Akrasia-Ink.html) on the archive PC with 
 4. Choose **all songs** for the A–Z index. Use **/** and type **unlock v7** to locate that take from any month. Enter opens it paused. Search also understands **version 7** or **#7**. The most recent plays stay on this device and can be cleared.
 5. Open the pencil during playback to try a private draft. **Save preview** and **discard draft** affect only this browser. Escape closes panels or minimizes playback. Reduced motion is available from the signature.
 
+## Wordmark and cover interaction
+
+The geometric logo is removed. The signature keeps its prefix as the section name changes. Hover the painting itself or focus a title to reveal its original colors. Playback keeps that song in color even when minimized. Hover never starts or switches a recording. Naturally monochrome covers stay monochrome.
+
+Run `python qa/cover_color.py` for the section names, persistent wordmark, cover colors and silent hover. The test measures actual screenshot pixels for UCLA at desktop and phone sizes. [Updated color comparison](../local-proof/color-review.jpg). The earlier walkthrough below predates these changes.
+
 ## Second review
 
 - [x] Replace the top navigation bar and single-song entrance. Preserve the listening visual language, menu access, mini player, waveform, revision chooser, exhibition and local editing.

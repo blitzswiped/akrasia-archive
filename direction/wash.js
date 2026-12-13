@@ -83,7 +83,8 @@ const painting=(()=>{
    const edge=Math.max(0,1-Math.abs(fog-.322)*31)*.20;
    const grain=(random()+random()-1)*(22+tone*.27);
    const l=7+(Math.max(0,(tone-12)*contrast)+grain)*density+edge*(tone*.56+16)*density;
-   dst[q]=dst[q+1]=dst[q+2]=l;dst[q+3]=255;
+   for(let channel=0;channel<3;channel++)dst[q+channel]=l+(ref[p+channel]-tone)*density;
+   dst[q+3]=255;
   }
   ctx.putImageData(output,0,0);
   return {src,wet,n,w}
@@ -97,6 +98,7 @@ const painting=(()=>{
   ctx.globalCompositeOperation='copy';ctx.drawImage(art,0,0,620,620)
  }
  async function show(item){
+  paper.dataset.work=item.id;
   const key=item.id+'|'+(item.cover||'').length+'|'+(item.cover||'').slice(-65);
   if(key===signature)return imprint();
   signature=key;

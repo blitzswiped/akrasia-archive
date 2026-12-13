@@ -1,6 +1,42 @@
 // A quiet impression of the source in the margin of the index. The transport
 // and the listening print never change when someone is only looking around.
+function syncPigment(){
+ const active=!A.paused&&player.item?.id;
+ for(const el of $$('.print,#paper,.cover[data-work]'))el.classList.toggle('inPlay',el.dataset.work===active)
+}
 function bindReactions(){
+ const paper=$('#paper');
+ let hitFrame=0;
+ function release(){
+  cancelAnimationFrame(hitFrame);hitFrame=0;
+  mural.emphasize(-1);paper.classList.remove('overArt')
+ }
+ function hoverArt(e){
+  if(e.pointerType==='touch'&&e.type==='pointermove')return;
+  cancelAnimationFrame(hitFrame);
+  if(modal.open||e.target.closest('a,button,input,select,dialog,.chronicle,.controls,.playerTop,#dock')){
+   paper.classList.remove('overArt');
+   if(!e.target.closest('.point,.month'))mural.emphasize(-1);
+   return
+  }
+  const {clientX:x,clientY:y}=e;
+  hitFrame=requestAnimationFrame(()=>{
+   hitFrame=0;
+   if(ui.scene==='home')mural.emphasize(mural.hit(x,y));
+   if(ui.scene==='playing'||ui.scene==='era'){
+    const box=paper.getBoundingClientRect();
+    const u=(x-box.left)/box.width-.5,v=(y-box.top)/box.height-.5;
+    paper.classList.toggle('overArt',u*u+v*v<.155)
+   }
+  })
+ }
+ document.addEventListener('pointermove',hoverArt,{passive:true});
+ document.addEventListener('pointerdown',hoverArt,{passive:true});
+ document.addEventListener('pointerup',e=>{if(e.pointerType==='touch')release()});
+ document.addEventListener('pointercancel',release);
+ document.documentElement.addEventListener('pointerleave',release);
+ window.addEventListener('blur',release);
+ document.addEventListener('click',release);
  const echo=makeCanvas(390),ctx=echo.getContext('2d');
  echo.id='echo';$('#environment').append(echo);
  let target=null,pending=0,seq=0,scrollFrame=0;
@@ -32,7 +68,8 @@ function bindReactions(){
    const bleed=.46-Math.hypot(x-.5,y-.5)+.14*noise(x*6,y*7)+.042*noise(x*45,y*55);
    const d=ease(bleed/.23)*ease(Math.min(x,1-x,y,1-y)*14);
    const l=v+(next()-.5)*64;
-   p[k]=p[k+1]=p[k+2]=l;p[k+3]=p[k+3]*d
+   for(let channel=0;channel<3;channel++)p[k+channel]+=l-v;
+   p[k+3]*=d
   }
   ctx.putImageData(im,0,0);
   echo.classList.add('visible')
