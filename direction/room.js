@@ -41,6 +41,8 @@ const dateRange=item=>[item.versions.at(-1).date,item.versions[0].date].filter(B
 const current=()=>selection[0]||prints[0];
 const newest=item=>item.versions[0];
 const selected=item=>player.item===item?player.v:newest(item);
+const takeKey=v=>v.key??String(v.n);
+const takeName=v=>v.label||'v'+v.n;
 const versions=item=>item.versions.length+' version'+(item.versions.length===1?'':'s');
 const isPlaying=item=>!!item&&player.item===item&&!A.paused;
 let noticeTimer,routeToken=0;
@@ -101,7 +103,7 @@ function playing(){
  <div class="kicker">${dots}${micro('angel   /   '+when(v.date))}</div>
  ${headline(title(item))}
  <div class="spread">
- ${btn('takes','choose version','v'+v.n+' <span>of '+item.versions[0].n+'</span> '+glyph('down',19),item.id,'revSelect')}
+ ${btn('takes','choose version',esc(takeName(v))+' <span>'+(connected?item.versions.length+' take'+(item.versions.length===1?'':'s'):'of '+item.versions[0].n)+'</span> '+glyph('down',19),item.id,'revSelect')}
  ${btn('details','recording details','recording details '+glyph('out',16),item.id,'under')}
  </div>
  <div class="progress">${wave(item)}<div class="spread"><span class="time" data-elapsed>0:00</span><span class="time" data-duration>${lengthLabel(v.duration)}</span></div></div>
@@ -114,7 +116,7 @@ function updateDock(){
  dock.hidden=!item||ui.scene==='playing';
  document.body.classList.toggle('docked',!dock.hidden);
  if(dock.hidden){dock.replaceChildren();return}
- dock.innerHTML=`<a class="now" href="#playing">${cover(item)}<span><strong>${esc(title(item))}</strong>${micro('angel  /  v'+player.v.n)}</span></a>
+ dock.innerHTML=`<a class="now" href="#playing">${cover(item)}<span><strong>${esc(title(item))}</strong>${micro('angel  /  '+takeName(player.v))}</span></a>
  <div class="transport">${ib('prev','previous song','prev','',17)}${listen(item,'minor')}${ib('next','next song','next','',17)}</div>
  <div class="needle"><span data-elapsed class="time"></span>${wave(item)}<span data-duration class="time">${lengthLabel(player.v.duration)}</span></div>
  <div class="miniTools">${ib('queue','queue','queue')}${ib('expand','open player','up')}${ib('stop','stop and close','cross','',19)}</div>`
@@ -334,7 +336,7 @@ function takes(item,list=item.versions){
  ui.panel=item.id;
  const v=selected(item);
  panel('versions',`<h3>${esc(title(item))}</h3><p class="hint">Choose a take to hear the same moment in another recording.</p>
- ${list===item.versions?'':btn('takes','show all versions','all '+versions(item)+' '+glyph('right',16),item.id,'under')}<div class="takes">${list.map((x,i)=>`<button type="button" data-cmd="revision" data-key="${x.n}" aria-label="version ${x.n}" ${v===x?'aria-current="true"':''}><span>v${x.n}</span><span>${when(x.date)}</span><small>${lengthLabel(x.duration)}</small>${v===x?dots:glyph('right',17)}</button>`).join('')}</div>`);
+ ${list===item.versions?'':btn('takes','show all versions','all '+versions(item)+' '+glyph('right',16),item.id,'under')}<div class="takes">${list.map((x,i)=>`<button type="button" data-cmd="revision" data-key="${esc(takeKey(x))}" aria-label="${esc(x.label?takeName(x)+', '+when(x.date):'version '+x.n)}" ${v===x?'aria-current="true"':''}><span>${esc(takeName(x))}</span><span>${when(x.date)}</span><small>${lengthLabel(x.duration)}</small>${v===x?dots:glyph('right',17)}</button>`).join('')}</div>`);
  const chosen=$('[aria-current]',modal);
  if(chosen&&chosen.offsetTop>modal.clientHeight*.7)chosen.scrollIntoView({block:'center'})
 }
@@ -374,7 +376,7 @@ const commands={
  lyrics:id=>lines(byId(id)),
  art(id){const item=byId(id);panel(title(item),cover(item,'fullArt')+micro(skin(item).cover?'cover artwork':'audio envelope'),'artwork')},
  cue(id,el){if(!Number.isFinite(+el.dataset.cue))return;A.currentTime=+el.dataset.cue;A.play().catch(()=>status('Unable to play this take.'))},
- revision(n){const item=byId(ui.panel),v=item.versions.find(x=>x.n===+n),same=player.item===item;
+ revision(n){const item=byId(ui.panel),v=item.versions.find(x=>takeKey(x)===n),same=player.item===item;
   if(same&&player.v===v){modal.close();return navigatePlayer()}
   start(item,v,{at:same?A.currentTime:0,paused:same?A.paused:false,queue:same?player.list:routeQueue()})
  },

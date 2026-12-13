@@ -31,13 +31,15 @@ export function index(){
   const rows=isSong?group(r):[r],last=rows[0];
   const item={id:encodeURIComponent(rows.at(-1).id),name:title(last),cover:'',versions:[],search:rows.map(x=>x._search||'').join(' ')};
   const used=new Set();
-  for(const [i,record] of rows.entries()){
-   let n=num(record)||rows.length-i;
-   while(used.has(n))n++;
+  for(const record of rows){
+   // Keep storage identity independent of the public revision label.
+   const n=num(record)||null;
+   const key=!n||used.has(n)?'r'+encodeURIComponent(record.id):String(n);
+   const label=String(record.version||'').trim()||'take';
    used.add(n);
    const m=meta.get(record.id);
    const peaks=m?.waveform_peaks||m?.peaks;
-   const v={record,n,date:dateOf(record).slice(0,10),duration:Number(m?.duration_seconds||record.duration_seconds)||0,
+   const v={record,n,key,label,date:dateOf(record).slice(0,10),duration:Number(m?.duration_seconds||record.duration_seconds)||0,
     peaks:Array.isArray(peaks)?peaks.map(x=>Math.max(0,Math.min(100,Number(x)||0))):[],cover:safe(record.cover_url)};
    item.versions.push(v);
    if(!item.cover&&v.cover)item.cover=v.cover;

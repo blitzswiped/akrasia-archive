@@ -18,7 +18,7 @@ function prepareCollection(){
  const existing=names=>names.map(originalName).filter(Boolean);
  refreshPrints();
  pairs=[...new Set([...existing(['a train let me down','unlock','leather from italy','homesick (negritos solo)','saving','ucla']),...library.filter(x=>x.versions.length>1).sort((a,b)=>b.versions.length-a.versions.length)])].filter(x=>x.versions.length>1);
- try{browse.recent=JSON.parse(localStorage.getItem(historyKey)||'[]').filter(r=>byId(r.id)?.versions.some(x=>x.n===r.n)).slice(0,6)}catch{browse.recent=[]}
+ try{browse.recent=JSON.parse(localStorage.getItem(historyKey)||'[]').filter(r=>byId(r.id)?.versions.some(x=>takeKey(x)===String(r.n))).slice(0,6)}catch{browse.recent=[]}
 }
 function refreshPrints(){
  prints=['ucla','unlock','how much?','saving'].map(originalName).filter(Boolean);
@@ -26,7 +26,7 @@ function refreshPrints(){
 }
 function heard(){
  if(!player.item)return;
- browse.recent=[{id:player.item.id,n:player.v.n},...browse.recent.filter(r=>r.id!==player.item.id)].slice(0,6);
+ browse.recent=[{id:player.item.id,n:takeKey(player.v)},...browse.recent.filter(r=>r.id!==player.item.id)].slice(0,6);
  try{localStorage.setItem(historyKey,JSON.stringify(browse.recent))}catch{}
 }
 const number=n=>n.toLocaleString('en-US');
@@ -136,7 +136,7 @@ function filtered(){
 const chosenPair=()=>pairs[browse.pair];
 function pairView(){
  const item=chosenPair(),early=item.versions.at(-1),last=newest(item);
- const choice=(v,caption)=>btn('sample','play '+caption+' of '+title(item),`<i>${glyph('play',16)}</i><span>${caption}<small>v${v.n} · ${when(v.date)}</small></span>`,item.id+':'+v.n,'choice');
+ const choice=(v,caption)=>btn('sample','play '+caption+' of '+title(item),`<i>${glyph('play',16)}</i><span>${caption}<small>${esc(takeName(v))} · ${when(v.date)}</small></span>`,item.id+':'+takeKey(v),'choice');
  return `<section class="compare" aria-label="Compare the first and latest recordings">
  <div class="pairArt">${btn('open','open '+title(item),cover(item),item.id)}</div>
  <div class="pairCopy">
@@ -146,23 +146,23 @@ function pairView(){
  ${btn('takes','choose a version',versions(item)+' '+glyph('down',15),item.id,'under')}
  </div></section>`
 }
-const splitKey=key=>{const [id,n]=key.split(':');const item=byId(id);return [item,item.versions.find(t=>t.n===+n)]};
+const splitKey=key=>{const [id,n]=key.split(':');const item=byId(id);return [item,item.versions.find(t=>takeKey(t)===n)]};
 function line(item,i,version){
  const set=matchesFor(item);
  const exact=version||((browse.month||criteria().rev!==null)?set[0]:null);
- const v=exact||selected(item),key=exact?item.id+':'+v.n:item.id;
+ const v=exact||selected(item),key=exact?item.id+':'+takeKey(v):item.id;
  const n=browse.month?set.length+' '+monthName(browse.month)+' '+(set.length===1?'take':'takes'):versions(item);
- const sub=(exact?'v'+v.n+' · ':'')+when(v.date);
+ const sub=(exact?esc(takeName(v))+' · ':'')+when(v.date);
  return `<article class="row ${player.item===item?'active':''}" data-item="${item.id}">
  <small>${pad(i+1)}</small>${cover(item)}
- ${btn(exact?'inspect':'open',title(item)+(exact?' v'+v.n:''),`<strong>${esc(title(item))}</strong><span>${sub}<span class="mobileCount"> · ${browse.month?set.length+(set.length===1?' take':' takes'):n}</span></span>`,key,'rowTitle')}
+ ${btn(exact?'inspect':'open',title(item)+(exact?' '+takeName(v):''),`<strong>${esc(title(item))}</strong><span>${sub}<span class="mobileCount"> · ${browse.month?set.length+(set.length===1?' take':' takes'):n}</span></span>`,key,'rowTitle')}
  ${btn(browse.month?'monthVersions':'takes',n,n+glyph('down',14),item.id,'count')}
  <span class="time">${lengthLabel(v.duration)}</span>
- ${exact?ib('sample','play '+title(item)+' v'+v.n,isPlaying(item)&&player.v===v?'pause':'play',key,16,'start minor'):listen(item,'minor')}
+ ${exact?ib('sample','play '+title(item)+' '+takeName(v),isPlaying(item)&&player.v===v?'pause':'play',key,16,'start minor'):listen(item,'minor')}
  ${ib('more','options for '+title(item),'more',item.id,19)}</article>`
 }
 function selections(){
- const recent=browse.recent.filter(r=>library.includes(byId(r.id))).map(r=>[byId(r.id),byId(r.id).versions.find(t=>t.n===r.n)]);
+ const recent=browse.recent.filter(r=>library.includes(byId(r.id))).map(r=>[byId(r.id),byId(r.id).versions.find(t=>takeKey(t)===String(r.n))]);
  return `<div id="comparison">${pairs.length?pairView():''}</div>
  ${recent.length?`<section class="shelf"><div class="spread"><h2>recently played</h2>${btn('forget','clear listening history','clear','','under')}</div>${recent.slice(0,4).map(([item,v],i)=>line(item,i,v)).join('')}</section>`:''}
  <section class="shelf"><div class="spread"><h2>last recorded</h2>${btn('collection','all songs','all songs '+glyph('out',17),'index','under')}</div>
