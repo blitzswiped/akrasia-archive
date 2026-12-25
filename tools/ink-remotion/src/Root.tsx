@@ -2,7 +2,7 @@ import {Composition} from "remotion";
 import {Film} from "./Film";
 
 export const FPS = 30;
-export const DURATION = 32;
+export const DURATION = 66;
 
 export const RemotionRoot = () => (
   <>

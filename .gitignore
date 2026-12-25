@@ -12,6 +12,7 @@ tools/ink-film/.frames/
 tools/ink-remotion/node_modules/
 tools/ink-remotion/out/
 tools/ink-remotion/public/ucla.mp3
+tools/ink-remotion/public/ink-film-mix.wav
 qa/__pycache__/
 .preview-build/
 local-proof/
