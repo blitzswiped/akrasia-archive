@@ -1,4 +1,4 @@
-import {S,row,title,isLive,dateOf,num,group,groupKey,safe,songStory} from './store.js';
+import {S,row,title,isLive,dateOf,num,group,groupKey,safe,songStory,versionNote} from './store.js';
 import {$,esc,icon,ib,btn,pad,art,play,blank,edit,head,tracks,link,date,option,playable,listenable,prefs,color,clamp,has} from './ui.js';
 import {lyrics,P} from './player.js';
 export const notes=()=>S.rows.filter(r=>r.type==='text'||r.type==='note');
@@ -30,15 +30,16 @@ export function item(r){
  <div class="prose">${esc(r.text_content||r.notes||'No text has been added.')}</div>${contexts(r)}${withLinks}</article>`;
  const live=isLive(r),takes=r.type==='audio'?group(r):[r],a=S.meta.find(x=>x.asset_id===r.id);
  const urls=['spotify','apple','soundcloud','youtube'].filter(k=>safe(r[k+'_url']));
+ const story=songStory(r),note=versionNote(r);
  return `<section class="record"><div class="spread">${back(live?'live':'songs',live?'live':'songs')}${edit(r)}${ib('more','Recording options',r.id)}</div><div class="two">
  <div>${art(r)}</div><div>${stamp(live?'live performance':r.type==='video'?'film':'recording')}<h1>${esc(title(r))}</h1><small>${date(dateOf(r))} / ${esc(r.version)} ${r.mood?' · '+esc(r.mood):''}</small>
  <div class="actions">${cta(r,'play '+(r.version||'recording'))}${listenable(r)?btn('add','add to queue',r.id,'text',icon('plus',16)+' queue'):''}</div>
- <p>${esc(songStory(r)||r.notes)}</p>${songStory(r)&&r.notes&&r.notes!==songStory(r)?`<p>${esc(r.notes)}</p>`:''}
+ ${story?`<p class="songStory">${esc(story)}</p>`:''}${note?`<p>${esc(note)}</p>`:''}
  ${contexts(r)} ${r._tags.map(t=>link('songs/'+encodeURIComponent(t),'#'+t,'text')).join(' ')}
  ${(r.credits||[]).map(c=>`<div class="credit"><strong>${esc(c.name)}</strong><small>${esc(c.role)}</small></div>`).join('')}
  ${a?`<small>${esc([a.estimated_bpm?Number(a.estimated_bpm).toFixed(1)+' bpm':'',a.estimated_musical_key,a.estimated_time_signature,a.duration_seconds?Math.round(a.duration_seconds)+' seconds':''].filter(Boolean).join(' / '))}</small>`:''}
  ${urls.map(k=>`<a href="${esc(r[k+'_url'])}" target="_blank" rel="noopener noreferrer" class="text">${k} ↗</a>`).join(' ')}</div></div>
- ${takes.length>1?head('recording history',P.id&&takes.includes(row(P.id))?'playing/versions':'','compare takes')+tracks(takes,true):''}
+ ${takes.length>1?head('versions')+`<div class="versionNotes">${takes.map(take=>`<article class="versionNote${take.id===r.id?' current':''}"><div class="spread">${playable(take)?play(take):''}<a href="#item/${esc(take.id)}"><strong>${esc(take.version||'take')}</strong><small>${date(dateOf(take))}</small></a>${S.admin?btn('edit','Edit '+esc(take.version||'take')+' notes',take.id,'text','edit notes'):''}</div><p>${esc(versionNote(take)||'No notes for this version.')}</p></article>`).join('')}</div>`:''}
  ${r.synced_lyrics?`<details><summary>lyrics</summary>${lyrics(r)}</details>`:''}${withLinks}</section>`
 }
 

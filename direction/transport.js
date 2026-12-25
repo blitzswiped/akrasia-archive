@@ -2,7 +2,7 @@
 // performances and video have independent positions in the queue.
 import {S,group,title,num,dateOf,isLive,mediaURL,safe,row} from './store.js';
 import {playable,listenable,esc,blank,edit,icon,prefs} from './ui.js';
-import {songStory} from './store.js';
+import {songStory,versionNote} from './store.js';
 import * as ink from './engine.js';
 export const media=ink.media;
 const p=ink.player;
@@ -90,7 +90,7 @@ export async function covers(){
 export function info(v){
  const r=v.record;
  return {credits:(r.credits||[]).map(c=>[c.name,c.role].filter(Boolean).join(' / ')).join(', '),
-  context:[songStory(r),r.notes].filter(Boolean).join('\n\n'),lyrics:(r.synced_lyrics||'').replace(/\[(?:lane|word|glow|speed|style):[^\]]+\]/gi,'')}
+  context:[songStory(r),versionNote(r)].filter(Boolean).join('\n\n'),lyrics:(r.synced_lyrics||'').replace(/\[(?:lane|word|glow|speed|style):[^\]]+\]/gi,'')}
 }
 export async function start(r,queue=[r?.id],at=0,paused=false,open=false){
  if(index())void covers().then(changed=>{if(changed)ink.refreshArt()});

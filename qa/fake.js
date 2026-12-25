@@ -2,8 +2,8 @@
  const params=new URLSearchParams(location.search),admin=params.has('staff');
  const item=(id,title,type,day,extra={})=>({id,title,type,version:'v1',asset_date:day,credits:[],file_url:'https://fixture.test/'+id, ...extra});
  const rows=[
- item('one','come back','audio','2025-11-05',{project_key:'c'}),
- item('two','come back','audio','2026-03-22',{project_key:'c',version:'v2',synced_lyrics:'[0:00] The room went quiet\n[0:08] And then the lights came on',world_summary:'I kept the first drum take and recorded the vocals all over again.',credits:[{name:'Angel',role:'vocals'}]}),
+ item('one','come back','audio','2025-11-05',{project_key:'c',notes:'The first drum take stayed. The room still sounds close.'}),
+ item('two','come back','audio','2026-03-22',{project_key:'c',version:'v2',notes:'I recorded the vocals again and left the first drums.',synced_lyrics:'[0:00] The room went quiet\n[0:08] And then the lights came on',world_summary:'A song that started on the ride home and kept changing.',credits:[{name:'Angel',role:'vocals'}]}),
  item('three','in abundance','audio','2025-12-16'),
  item('four','meet me there','audio','2025-11-21'),
  item('five','closing time','audio','2025-10-12'),

@@ -84,7 +84,14 @@ export const isLive=r=>['audio','video'].includes(r?.type)&&(/(^|\/)(live|perfor
 export const groupKey=r=>(isLive(r)?'live/':'')+(r.project_key||r.world_title||r.title?.replace(/\s+v\d+\s*$/i,'')||r.id).trim().toLowerCase();
 export const group=r=>S.groups.get(groupKey(r))||[r];
 export const row=id=>S.map?.get(id);
-export const songStory=r=>group(r).map(x=>x.world_summary).find(Boolean)||r?.world_summary||'';
+export function songStory(r){
+ const values=[...new Set(group(r).map(x=>x.world_summary).filter(Boolean))];
+ return values.length===1?values[0]:'';
+}
+export function versionNote(r){
+ const story=songStory(r);
+ return [r?.notes,r?.world_summary&&r.world_summary!==story?r.world_summary:''].filter(Boolean).join('\n\n');
+}
 export const withheld=r=>!!r?.unavailable;
 export function reindex(){
  S.map=new Map(S.rows.map(r=>[r.id,r]));

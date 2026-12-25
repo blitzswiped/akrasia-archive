@@ -109,6 +109,14 @@ body[data-scene=era].hasInk #field,body[data-scene=live].hasInk #field{opacity:.
 .archivePage .record .actions [data-active=true]:after{content:"pause";font-size:16px}
 .archivePage .record .actions [data-active=true] svg{width:16px}
 .archivePage .record .track .art{margin:0}
+.archivePage .versionNotes{display:grid;gap:0;margin:8px 0 36px}
+.archivePage .versionNote{padding:18px 0;border-top:1px solid var(--line)}
+.archivePage .versionNote .spread{align-items:center;gap:14px}
+.archivePage .versionNote a{display:flex;flex-direction:column;gap:4px;margin-right:auto}
+.archivePage .versionNote strong{font-size:22px;letter-spacing:-.04em}
+.archivePage .versionNote p{margin:10px 0 0;max-width:62ch;color:#ddd;white-space:pre-wrap}
+.archivePage .versionNote.current strong{color:white}
+.archivePage .songStory{color:#eee}
 @media(max-width:680px){
  .archivePage .chapters>a{grid-template-columns:22% minmax(0,1fr) auto}
  .archivePage .chapters h2{font-size:clamp(23px,7vw,38px)}
