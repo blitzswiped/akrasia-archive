@@ -9,6 +9,9 @@ dist/
 assets/video/akrasia-*
 tools/ink-film/renders/
 tools/ink-film/.frames/
+tools/ink-remotion/node_modules/
+tools/ink-remotion/out/
+tools/ink-remotion/public/ucla.mp3
 qa/__pycache__/
 .preview-build/
 local-proof/

@@ -1,0 +1,26 @@
+{
+  "name": "ink-remotion",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "studio": "remotion studio",
+    "still": "remotion still",
+    "render:desktop": "remotion render InkDesktop out/ink-cinematic-desktop.mp4 --codec=h264 --crf=18",
+    "render:phone": "remotion render InkPhone out/ink-cinematic-phone.mp4 --codec=h264 --crf=18"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@remotion/cli": "^4.0.551",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "remotion": "^4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "typescript": "^5.8.3"
+  }
+}
