@@ -202,9 +202,9 @@ function drawWash(amount, breath){
 
 function sectionAt(t){
   const el = document.getElementById("section");
-  const next = t < 11.85 ? "archive" : "music";
+  const next = t < 12.2 ? "archive" : "music";
   if (t < 0.55){ el.textContent = ""; return; }
-  const start = next === "archive" ? 0.55 : 11.85;
+  const start = next === "archive" ? 0.55 : 12.2;
   const local = t - start;
   if (local > .42){ el.textContent = next; return; }
   const glyphs = "0123456789abcdefghijklmnopqrstuvwxyz._";
@@ -216,20 +216,22 @@ function sectionAt(t){
 
 window.seek = function seek(time){
   const t = Math.max(0, Math.min(DURATION, time));
-  const homeOut = smooth(t, 10.15, 11.75);
-  const listenIn = smooth(t, 11.9, 13.45);
-  const playing = t >= 13.7;
+  const leave = smooth(t, 10.15, 11.7);
+  const travel = smooth(t, 10.35, 12.55);
+  const handoff = smooth(t, 12.15, 13.35);
+  const listenIn = smooth(t, 12.35, 13.7);
+  const playing = t >= 13.85;
   document.body.classList.toggle("playing", playing && listenIn > .6);
 
   const mural = document.getElementById("mural");
-  mural.style.opacity = String(1 - homeOut);
-  mural.style.transform = `scale(${1 + homeOut * .04})`;
-  document.getElementById("anchors").style.opacity = String(1 - homeOut);
-  document.querySelector("footer").style.opacity = String(smooth(t, 3.5, 4.6) * (1 - homeOut));
-  document.querySelector("nav").style.opacity = String((1 - listenIn) * smooth(t, 1.1, 1.8));
+  mural.style.opacity = "1";
+  mural.style.transform = "none";
+  document.getElementById("anchors").style.opacity = String(1 - leave);
+  document.querySelector("footer").style.opacity = String(smooth(t, 3.5, 4.6) * (1 - leave));
+  document.querySelector("nav").style.opacity = String((1 - leave) * smooth(t, 1.1, 1.8));
   document.getElementById("listen").style.opacity = String(listenIn);
-  document.getElementById("wash").style.opacity = String(listenIn);
-  document.getElementById("shade").style.opacity = String(1 - listenIn * .35);
+  document.getElementById("wash").style.opacity = String(handoff);
+  document.getElementById("shade").style.opacity = String(1 - handoff * .35);
 
   const driftX = Math.sin(t * .35) * .18;
   const driftY = Math.cos(t * .27) * .14;
@@ -240,12 +242,22 @@ window.seek = function seek(time){
     const offset = [-17, 12, -9, 19][i];
     print.el.style.setProperty("--mx", (driftX * offset) + "px");
     print.el.style.setProperty("--my", (driftY * offset) + "px");
-    const focus = i === 0 ? smooth(t, 8.05, 8.7) * (1 - homeOut) : 0;
-    print.el.classList.toggle("lit", focus > .55);
-    print.el.style.setProperty("--po", String(1 - (i === 0 ? 0 : focus * .32)));
+    const focus = i === 0 ? smooth(t, 8.05, 8.7) * (1 - leave) : 0;
+    print.el.classList.toggle("lit", focus > .55 || (i === 0 && travel > .2));
+    if (i === 0){
+      const phone = document.body.classList.contains("phone");
+      const from = phone ? {x: 18, y: 58, s: 104} : {x: 16, y: 56, s: 55};
+      const to = phone ? {x: 46, y: 34, s: 128} : {x: 28, y: 50, s: 78};
+      print.el.style.setProperty("--px", (from.x + (to.x - from.x) * travel) + "%");
+      print.el.style.setProperty("--py", (from.y + (to.y - from.y) * travel) + "%");
+      print.el.style.setProperty("--size", (from.s + (to.s - from.s) * travel) + "vw");
+      print.el.style.setProperty("--po", String(1 - handoff));
+    } else {
+      print.el.style.setProperty("--po", String((1 - leave) * (1 - focus * .32)));
+    }
     const point = print.point;
     const arrive = smooth(t, 3.15 + i * .16, 3.85 + i * .16);
-    point.style.opacity = String(arrive * (1 - homeOut));
+    point.style.opacity = String(arrive * (1 - leave));
     point.classList.toggle("on", focus > .55);
   });
 
@@ -255,11 +267,11 @@ window.seek = function seek(time){
     svg.style.opacity = String(.15 + .85 * grow);
   });
 
-  const washAmount = smooth(t, 11.95, 13.5);
-  const breath = playing ? (Math.sin((t - 13.35) * 1.7) * .5 + .5) : 0;
+  const washAmount = smooth(t, 12.05, 13.55);
+  const breath = playing ? (Math.sin((t - 13.85) * 1.7) * .5 + .5) : 0;
   drawWash(washAmount, breath * listenIn);
 
-  const progress = playing ? limit((t - 13.7) / 8.0) * .34 : 0;
+  const progress = playing ? limit((t - 13.85) / 7.8) * .34 : 0;
   const bars = document.querySelectorAll("#wave i");
   bars.forEach((bar, i) => bar.classList.toggle("played", i / bars.length < progress));
   const seconds = Math.floor(progress * (state.data.listen.duration || 190));

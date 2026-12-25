@@ -58,7 +58,7 @@ footer{position:absolute;z-index:5;left:var(--edge);right:var(--edge);bottom:cla
 body.playing .print{filter:grayscale(0)}
 @media (max-width:700px), body.phone {
   :root{--edge:22px}
-  header{height:auto;min-height:0;justify-content:flex-start;padding-top:18px;gap:8px}
+  header{height:auto;min-height:0;justify-content:flex-start;padding-top:28px;gap:8px}
   .brand{font-size:22px}
   nav span{font-size:16px;min-height:28px}
   .print0{--px:18%;--py:58%;--size:104vw}
@@ -72,7 +72,7 @@ body.playing .print{filter:grayscale(0)}
   .point1{--x:37%;--y:35%}
   .point2{--x:62%;--y:18%}
   .point3{--x:69%;--y:55%}
-  footer{bottom:24px}
+  footer{bottom:36px}
   .legend{display:block;margin-bottom:12px}
   .legend h1{font-size:31px;margin-bottom:9px}
   .year{font:12px var(--mono);letter-spacing:0;align-self:flex-end;padding-bottom:22px}
