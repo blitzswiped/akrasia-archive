@@ -17,7 +17,7 @@ const config=['SUPABASE_URL','SUPABASE_ANON_KEY'].map(key=>{
  if(!line) throw Error('Missing '+key);
  return 'export '+line;
 });
-const release=!ink && process.env.VERCEL_ENV==='production' && process.env.AKRASIA_ENABLE_WRITES==='approved';
+const release=process.env.VERCEL_ENV==='production' && process.env.AKRASIA_ENABLE_WRITES==='approved';
 fs.writeFileSync(path.join(out,'config.js'),config.join('\n')+'\nexport const RELEASE = '+release+';\n');
 if(!ink)fs.copyFileSync(path.join(root,'assets/data/bandlab-covers.json'),path.join(out,'covers.json'));
 for (const file of ['main.js','store.js','player.js','studio.js','page.css','type.woff2','index.html'])fs.accessSync(path.join(out,file));

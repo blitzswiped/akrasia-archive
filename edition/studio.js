@@ -1,4 +1,4 @@
-import {S,db,checked,save,resetPreview,requireAdmin,load,upload,RELEASE,row,title,isLive} from './store.js';
+import {S,db,checked,save,resetPreview,requireAdmin,load,upload,RELEASE,row,title,isLive,group} from './store.js';
 import {$,$$,esc,btn,ib,icon,dialog,link,close,refresh,toast,go,blank,playable,option,head,tracks} from './ui.js';
 import {P,start,stop,media,commands} from './player.js';
 import {editEra,editItem,proof,confirmChange,remove,markLine,addLinks,eraChoices,form,field,pick,slug} from './editor.js';
@@ -26,7 +26,47 @@ export function setupStudio(tab){
  if(tab==='import')prepareImport()
 }
 function eraList(){
- return `<h2>eras</h2>${action('newEra','new era')}${S.eras.map(e=>`<div class="credit"><a href="#era/${esc(e.id)}">${esc(e.name)} <small>${esc(e.visibility)}</small></a><div>${action('editEra','edit',e.id)}${action('removeEra','remove',e.id)}</div></div>`).join('')}<p>Assign recordings and notes from the collection or an entry’s editor.</p>`
+ return `<h2>eras</h2>${action('newEra','new era')}${action('addEraSongs','add songs')}${S.eras.map(e=>`<div class="credit"><a href="#era/${esc(e.id)}">${esc(e.name)} <small>${esc(e.visibility)}</small></a><div>${action('addEraSongs','add songs',e.id)}${action('editEra','edit',e.id)}${action('removeEra','remove',e.id)}</div></div>`).join('')}<p>Add songs from an era page, or assign individual recordings from the collection or an entry’s editor.</p>`
+}
+const songTakes=r=>group(r).filter(x=>x.type==='audio'&&playable(x)&&!isLive(x));
+function songsForEra(eraId){
+ return S.songs.filter(r=>r.type==='audio'&&playable(r)&&!isLive(r)).map(r=>{
+  const takes=songTakes(r),missing=takes.filter(x=>!S.links.some(l=>l.asset_id===x.id&&l.era_id===eraId));
+  return {id:r.id,name:title(r),missing,partial:missing.length>0&&missing.length<takes.length}
+ }).filter(song=>song.missing.length).sort((a,b)=>a.name.localeCompare(b.name))
+}
+function songChoices(eraId){
+ const songs=songsForEra(eraId);
+ return songs.length?songs.map(song=>`<label class="check" data-song="${esc(song.name.toLowerCase())}"><input type="checkbox" name="song" value="${esc(song.id)}"><span>${esc(song.name)}</span>${song.partial?'<small>some takes already linked</small>':''}</label>`).join(''):'<p>Every song is already in this era.</p>'
+}
+function addEraSongs(eraId=''){
+ requireAdmin();
+ if(!S.eras.length)throw Error('Create an era first.');
+ const chosen=S.eras.some(e=>e.id===eraId)?eraId:S.eras[0].id;
+ const f=form('add songs',`
+ ${eraId?'':pick('era','Era',eraChoices(),chosen,'required')}
+ <label>Find a song<input id="eraSongFind" type="search" placeholder="Title" autocomplete="off"></label>
+ <div id="eraSongList" class="eraSongList">${songChoices(chosen)}</div>
+ <p>Adding a song links its recordings to the era.</p>`,async(d,list)=>{
+  const era=eraId||d.era;
+  if(!S.eras.some(e=>e.id===era))throw Error('Choose an era.');
+  const selected=[...list.querySelectorAll('input[name=song]:checked')].map(input=>input.value);
+  if(!selected.length)throw Error('Choose at least one song.');
+  const ids=selected.flatMap(id=>{
+   const r=row(id);if(!r)throw Error('A selected song is no longer in the archive.');
+   return songTakes(r).filter(x=>!S.links.some(l=>l.asset_id===x.id&&l.era_id===era)).map(x=>x.id)
+  });
+  if(!ids.length)throw Error('Those songs are already in this era.');
+  await addLinks(ids,era);return 'era/'+era
+ },'add songs');
+ const find=$('#eraSongFind',f),list=$('#eraSongList',f);
+ const filter=()=>{
+  const q=find.value.trim().toLowerCase();
+  for(const label of $$('label[data-song]',list))label.hidden=!!q&&!label.dataset.song.includes(q)
+ };
+ find.oninput=filter;
+ find.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+ if(f.elements.era)f.elements.era.onchange=()=>{list.innerHTML=songChoices(f.elements.era.value);filter()}
 }
 function shows(){
  return `<h2>live desk</h2><p>Prepare an ordered set of archive recordings. Private rehearsals stay separate.</p>
@@ -130,7 +170,7 @@ function review(key){
  })
 }
 export const tools={
- ...importTools,tags,tag,proof,markLine,edit:id=>editItem(id),create:type=>editItem('',type),revision:id=>editItem('','audio',row(id)),newEra:()=>editEra(''),editEra,
+ ...importTools,tags,tag,proof,markLine,edit:id=>editItem(id),create:type=>editItem('',type),revision:id=>editItem('','audio',row(id)),newEra:()=>editEra(''),editEra,addEraSongs,
  newEntry(){dialog('create',`<div class="menu">${[['audio','recording'],['text','note'],['image','photograph'],['live','performance'],['video','film']].map(([t,label])=>action('create',label,t)).join('')}${action('newEra','era')}${link('studio/import','BandLab import')}</div>`)},
  remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
  discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),

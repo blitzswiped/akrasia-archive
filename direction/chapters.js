@@ -36,7 +36,7 @@ function era(e){
  const hero=has(e,'banner')||has(e);
  const description=[e.description,e.notes].filter(Boolean);
  return `<section class="exhibit" style="--tint:${color(e.accent_color)}">
-  <div class="spread">${link('eras','← all eras','back')}${edit(e,'editEra')}</div>
+  <div class="spread">${link('eras','← all eras','back')}<div class="actions">${S.admin?btn('addEraSongs','Add songs to '+e.name,e.id,'text','add songs'):''}${edit(e,'editEra')}</div></div>
   <div class="banner ${hero?(e.banner_style?.mode==='background'?'backdrop':''):'inferred'}" style="${bannerStyle(e.banner_style)}">
     ${hero?art(source,kind):''}<div><small>${indexLabel(e)}${span(e)?' / '+span(e):''}</small><h1>${esc(e.name)}</h1></div>
   </div>
@@ -48,7 +48,7 @@ function era(e){
   ${music.length?head('recordings')+tracks([...groups.values()].map(g=>g.at(-1))):''}
   ${writing.length?head('from the notebook')+notebook(writing):''}
   ${posters.length?head('photographs')+gallery(posters):''}
-  ${!rows.length?blank('No entries have been linked yet.') : ''}
+  ${!rows.length?blank('No entries have been linked yet.',S.admin?btn('addEraSongs','Add songs to '+e.name,e.id,'text','add songs'):''):''}
   ${other.length?head('connected eras')+eraRows(other):''}${next?head('next chapter','era/'+next.id,next.name):''}
  </section>`
 }
@@ -73,7 +73,7 @@ export function timeline(){
 }
 
 export const pages={
- eras:()=>intro('eras','',S.admin?btn('newEra','new era','','primary'):'')+eraRows(S.eras),
+ eras:()=>intro('eras','',S.admin?`<div class="actions">${btn('newEra','new era','','primary')}${btn('addEraSongs','add songs','','text')}</div>`:'')+eraRows(S.eras),
  notes:()=>intro('notebook','',S.admin?btn('create','write a note','text','primary'):'')+notebook(),
  gallery:()=>intro('photographs','',S.admin?btn('create','add image','image','primary'):'')+gallery(),
  history:()=>intro('recently played','On this device.',btn('historyClear','clear history','','text'))+tracks((prefs('history')||[]).map(row).filter(Boolean),true),
