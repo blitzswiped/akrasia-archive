@@ -48,7 +48,7 @@ def render_cut(browser, name, spec, base):
     cmd = ["ffmpeg", "-y", "-framerate", str(FPS), "-i", str(folder / "%04d.jpg")]
     if AUDIO.exists():
         cmd += ["-ss", "18", "-t", "11", "-i", str(AUDIO),
-                "-filter_complex", "[1:a]adelay=13850|13850,afade=t=in:st=13.85:d=0.35,afade=t=out:st=21.5:d=2.5,volume=0.85,apad=whole_dur=24[a]",
+                "-filter_complex", "[1:a]adelay=14300|14300,afade=t=in:st=14.3:d=0.35,afade=t=out:st=21.5:d=2.5,volume=0.85,apad=whole_dur=24[a]",
                 "-map", "0:v", "-map", "[a]", "-c:a", "aac", "-b:a", "160k", "-shortest"]
     cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", str(dest)]
     subprocess.check_call(cmd)

@@ -202,9 +202,9 @@ function drawWash(amount, breath){
 
 function sectionAt(t){
   const el = document.getElementById("section");
-  const next = t < 12.2 ? "archive" : "music";
+  const next = t < 12.95 ? "archive" : "music";
   if (t < 0.55){ el.textContent = ""; return; }
-  const start = next === "archive" ? 0.55 : 12.2;
+  const start = next === "archive" ? 0.55 : 12.95;
   const local = t - start;
   if (local > .42){ el.textContent = next; return; }
   const glyphs = "0123456789abcdefghijklmnopqrstuvwxyz._";
@@ -216,11 +216,12 @@ function sectionAt(t){
 
 window.seek = function seek(time){
   const t = Math.max(0, Math.min(DURATION, time));
-  const leave = smooth(t, 10.15, 11.7);
-  const travel = smooth(t, 10.35, 12.55);
-  const handoff = smooth(t, 12.15, 13.35);
-  const listenIn = smooth(t, 12.35, 13.7);
-  const playing = t >= 13.85;
+  const leave = smooth(t, 10.15, 11.5);
+  const recede = smooth(t, 12.15, 13.45);
+  const travel = smooth(t, 10.55, 12.55);
+  const handoff = smooth(t, 12.7, 13.65);
+  const listenIn = smooth(t, 13.05, 14.2);
+  const playing = t >= 14.3;
   document.body.classList.toggle("playing", playing && listenIn > .6);
 
   const mural = document.getElementById("mural");
@@ -247,13 +248,13 @@ window.seek = function seek(time){
     if (i === 0){
       const phone = document.body.classList.contains("phone");
       const from = phone ? {x: 18, y: 58, s: 104} : {x: 16, y: 56, s: 55};
-      const to = phone ? {x: 46, y: 34, s: 128} : {x: 28, y: 50, s: 78};
+      const to = phone ? {x: 44, y: 32, s: 112} : {x: 24, y: 50, s: 64};
       print.el.style.setProperty("--px", (from.x + (to.x - from.x) * travel) + "%");
       print.el.style.setProperty("--py", (from.y + (to.y - from.y) * travel) + "%");
       print.el.style.setProperty("--size", (from.s + (to.s - from.s) * travel) + "vw");
       print.el.style.setProperty("--po", String(1 - handoff));
     } else {
-      print.el.style.setProperty("--po", String((1 - leave) * (1 - focus * .32)));
+      print.el.style.setProperty("--po", String((1 - recede) * (1 - focus * .18)));
     }
     const point = print.point;
     const arrive = smooth(t, 3.15 + i * .16, 3.85 + i * .16);
@@ -267,11 +268,11 @@ window.seek = function seek(time){
     svg.style.opacity = String(.15 + .85 * grow);
   });
 
-  const washAmount = smooth(t, 12.05, 13.55);
-  const breath = playing ? (Math.sin((t - 13.85) * 1.7) * .5 + .5) : 0;
+  const washAmount = smooth(t, 12.05, 13.35);
+  const breath = playing ? (Math.sin((t - 14.3) * 1.7) * .5 + .5) : 0;
   drawWash(washAmount, breath * listenIn);
 
-  const progress = playing ? limit((t - 13.85) / 7.8) * .34 : 0;
+  const progress = playing ? limit((t - 14.3) / 7.1) * .34 : 0;
   const bars = document.querySelectorAll("#wave i");
   bars.forEach((bar, i) => bar.classList.toggle("played", i / bars.length < progress));
   const seconds = Math.floor(progress * (state.data.listen.duration || 190));
