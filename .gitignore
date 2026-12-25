@@ -7,6 +7,8 @@ tools/r2-migration/__pycache__/
 .edge-headless/
 dist/
 assets/video/akrasia-*
+tools/ink-film/renders/
+tools/ink-film/.frames/
 qa/__pycache__/
 .preview-build/
 local-proof/
