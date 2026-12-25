@@ -181,7 +181,7 @@ function Marker({
   portrait: boolean;
 }) {
   return (
-    <div style={{position: "absolute", left: x, top: y, opacity, display: "flex", alignItems: "center", gap: portrait ? 8 : 12, transform: "translateY(-50%)"}}>
+    <div style={{position: "absolute", left: x, top: y, opacity, display: "flex", alignItems: "center", gap: portrait ? 8 : 12, transform: "translateY(-50%) translateZ(220px)"}}>
       <i style={{
         width: portrait ? 22 : 28,
         height: portrait ? 22 : 28,
@@ -193,9 +193,16 @@ function Marker({
         fontStyle: "normal",
         fontSize: portrait ? 14 : 16,
       }}>+</i>
-      <span style={{fontSize: portrait ? 18 : 26, letterSpacing: "-0.03em", textShadow: "0 1px 10px #000"}}>
+      <span style={{
+        fontSize: portrait ? 18 : 26,
+        letterSpacing: "-0.03em",
+        color: "#fff",
+        textShadow: "0 1px 2px #000, 0 0 18px #000, 0 8px 28px #000",
+        background: "linear-gradient(90deg, rgba(0,0,0,.78), rgba(0,0,0,.28) 72%, transparent)",
+        padding: portrait ? "6px 18px 6px 8px" : "7px 22px 7px 10px",
+      }}>
         {title}
-        <small style={{display: "block", marginTop: 4, font: `${portrait ? 11 : 13}px Consolas, monospace`, color: "#d0d0d0", letterSpacing: 0}}>
+        <small style={{display: "block", marginTop: 4, font: `${portrait ? 11 : 13}px Consolas, monospace`, color: "#ececec", letterSpacing: 0}}>
           {versions} versions
         </small>
       </span>
@@ -277,16 +284,16 @@ export const Film = ({portrait}: {portrait: boolean}) => {
 
   const places = portrait
     ? [
-        {x: width * 0.18, y: height * 0.58, size: width * 1.04, mx: width * 0.04, my: height * 0.58},
+        {x: width * 0.18, y: height * 0.58, size: width * 1.04, mx: width * 0.1, my: height * 0.58},
         {x: width * 0.44, y: height * 0.34, size: Math.min(width * 1.33, height * 0.71), mx: width * 0.37, my: height * 0.35},
-        {x: width * 0.8, y: height * 0.17, size: width * 0.98, mx: width * 0.62, my: height * 0.18},
-        {x: width * 0.81, y: height * 0.54, size: width * 0.95, mx: width * 0.69, my: height * 0.55},
+        {x: width * 0.8, y: height * 0.17, size: width * 0.98, mx: width * 0.52, my: height * 0.2},
+        {x: width * 0.81, y: height * 0.54, size: width * 0.95, mx: width * 0.5, my: height * 0.58},
       ]
     : [
         {x: width * 0.16, y: height * 0.56, size: Math.min(width * 0.55, height * 0.94), mx: width * 0.04, my: height * 0.55},
         {x: width * 0.43, y: height * 0.38, size: Math.min(width * 0.59, height * 1.05), mx: width * 0.36, my: height * 0.3},
-        {x: width * 0.79, y: height * 0.25, size: Math.min(width * 0.72, height * 1.1), mx: width * 0.78, my: height * 0.17},
-        {x: width * 0.77, y: height * 0.48, size: Math.min(width * 0.5, height * 0.94), mx: width * 0.71, my: height * 0.58},
+        {x: width * 0.79, y: height * 0.25, size: Math.min(width * 0.72, height * 1.1), mx: width * 0.7, my: height * 0.2},
+        {x: width * 0.77, y: height * 0.48, size: Math.min(width * 0.5, height * 0.94), mx: width * 0.66, my: height * 0.62},
       ];
 
   const clock = `00:${String(Math.floor(t)).padStart(2, "0")}.${String(Math.floor((t % 1) * 100)).padStart(2, "0")}`;
@@ -355,6 +362,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
             </Plane>
 
             <Plane opacity={planeLife(t, 16.9)} z={-20}>
+              <PrintLayer print={ready.prints[0]} amount={1} size={portrait ? width * 1.08 : height * 0.98} x={portrait ? width * 0.58 : width * 0.7} y={portrait ? height * 0.42 : height * 0.5} opacity={0.28} color={0} stain={0.2} />
               <div style={{position: "absolute", left: portrait ? 56 : 140, top: portrait ? 180 : 150}}>
                 <div style={{font: "15px Consolas, monospace", color: "#cfcfcf"}}>ucla</div>
                 <div style={{marginTop: 8, fontSize: portrait ? 64 : 86, letterSpacing: "-0.06em"}}>v18</div>
@@ -387,7 +395,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
 
             <Plane opacity={planeLife(t, 22.9)} z={10}>
               <PrintLayer print={ready.prints[1]} amount={1} size={portrait ? width * 1.1 : height * 0.92} x={portrait ? width * 0.55 : width * 0.62} y={portrait ? height * 0.32 : height * 0.38} opacity={0.28} color={0} stain={0.2} />
-              <div style={{position: "absolute", left: portrait ? 40 : 72, right: portrait ? 40 : 72, bottom: portrait ? 160 : 78}}>
+              <div style={{position: "absolute", left: portrait ? 40 : 88, right: portrait ? 40 : 72, bottom: portrait ? 160 : 78}}>
                 <div style={{display: "flex", alignItems: "baseline", gap: 18, marginBottom: 18}}>
                   <div style={{fontSize: portrait ? 34 : 42, letterSpacing: "-0.045em"}}>angel’s music archive</div>
                   <div style={{font: "14px Consolas, monospace", color: "#c5c5c5"}}>{archive.songs} songs  /  {archive.recordings.toLocaleString("en-US")} recordings</div>
@@ -426,22 +434,35 @@ export const Film = ({portrait}: {portrait: boolean}) => {
                     ];
                 const sheet = sheets[i];
                 return (
-                  <PrintLayer
-                    key={prints[i].title}
-                    print={print}
-                    amount={1}
-                    size={sheet.size}
-                    x={sheet.x}
-                    y={sheet.y}
-                    z={sheet.z}
-                    opacity={0.94}
-                    color={i === 0 ? 0.12 : 0}
-                    stain={0.3}
-                    rotate={sheet.r}
-                  />
+                  <div key={prints[i].title}>
+                    <PrintLayer
+                      print={print}
+                      amount={1}
+                      size={sheet.size}
+                      x={sheet.x}
+                      y={sheet.y}
+                      z={sheet.z}
+                      opacity={0.94}
+                      color={i === 0 ? 0.12 : 0}
+                      stain={0.3}
+                      rotate={sheet.r}
+                    />
+                    <div style={{
+                      position: "absolute",
+                      left: sheet.x,
+                      top: sheet.y + sheet.size * 0.42,
+                      transform: `translate(-50%, 0) translateZ(${sheet.z + 20}px)`,
+                      fontSize: portrait ? 22 : 26,
+                      letterSpacing: "-0.04em",
+                      textShadow: "0 1px 12px #000, 0 0 24px #000",
+                      whiteSpace: "nowrap",
+                    }}>
+                      {prints[i].title}
+                    </div>
+                  </div>
                 );
               })}
-              <div style={{position: "absolute", left: portrait ? 48 : 88, top: portrait ? 150 : 120, font: "15px Consolas, monospace", color: "#d8d8d8", letterSpacing: "0.08em", transform: "translateZ(260px)"}}>
+              <div style={{position: "absolute", left: portrait ? 48 : 168, top: portrait ? 168 : 132, font: `${portrait ? 16 : 15}px Consolas, monospace`, color: "#f4f4f4", letterSpacing: "0.08em", transform: "translateZ(36px)", textShadow: "0 1px 12px #000"}}>
                 prints
               </div>
             </Plane>
@@ -470,6 +491,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
             </Plane>
 
             <Plane opacity={planeLife(t, 48.7)} z={30}>
+              <PrintLayer print={ready.prints[0]} amount={1} size={portrait ? width * 1.02 : height * 0.92} x={portrait ? width * 0.62 : width * 0.74} y={portrait ? height * 0.62 : height * 0.52} opacity={0.32} color={0} stain={0.22} />
               <div style={{position: "absolute", left: portrait ? 48 : 140, right: portrait ? 48 : 160, top: portrait ? height * 0.28 : height * 0.3}}>
                 <div style={{font: "15px Consolas, monospace", color: "#c8c8c8"}}>search</div>
                 <div style={{marginTop: 18, fontSize: portrait ? 54 : 72, letterSpacing: "-0.05em", borderBottom: "1px solid #3a3a3a", paddingBottom: 16}}>
@@ -527,7 +549,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
       </svg>
 
       {t < 58.2 ? (
-        <div style={{position: "absolute", left: portrait ? 48 : 72, top: portrait ? 64 : 48, fontSize: portrait ? 34 : 28, letterSpacing: "-0.03em", textShadow: "0 1px 16px #000"}}>
+        <div style={{position: "absolute", left: portrait ? 48 : 72, top: portrait ? 64 : 48, fontSize: portrait ? 34 : 28, letterSpacing: "-0.03em", textShadow: "0 1px 16px #000, 0 0 28px #000"}}>
           akrasia / {sectionName(t)}
         </div>
       ) : null}
