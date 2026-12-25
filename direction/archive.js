@@ -1,5 +1,5 @@
 import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE} from './store.js';
-import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable} from './ui.js';
+import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable,listenable} from './ui.js';
 
 import * as ink from './engine.js';
 import * as transport from './player.js';
@@ -145,7 +145,7 @@ async function readFile(r){
 
 function options(id){
  const r=row(id);
- dialog(title(r),`<div class="menu">${link('item/'+id,'open details')}${playable(r)?btn('play',P.id===id&&!media.paused?'pause':'listen',id)+btn('add','add to queue',id):''}${btn('share','copy link',id)}${S.admin?btn('edit','edit',id)+(r.type==='audio'?btn('revision','add version',id):'')+btn('remove','remove…',id):''}</div>`)
+ dialog(title(r),`<div class="menu">${link('item/'+id,'open details')}${listenable(r)?btn('play',P.id===id&&!media.paused?'pause':'listen',id)+btn('add','add to queue',id):playable(r)?'<p class="unavailable">This recording is unavailable.</p>':''}${btn('share','copy link',id)}${r.unavailable&&S.admin?'<p class="unavailable">Marked unavailable for visitors.</p>':''}${S.admin?btn('edit','edit',id)+(r.type==='audio'?btn('songStory','song description',id)+btn('unavailable',r.unavailable?'make available':'mark unavailable',id)+btn('revision','add version',id):'')+btn('remove','remove…',id):''}</div>`)
 }
 const actions={
 
@@ -158,7 +158,7 @@ const actions={
  year(id){document.getElementById('y'+id)?.scrollIntoView()},
  playEra(id){
   const byProject=new Map();
-  const ordered=S.rows.filter(r=>playable(r)&&r._eras.some(e=>e.id===id)).sort((a,b)=>dateOf(a).localeCompare(dateOf(b)));
+  const ordered=S.rows.filter(r=>listenable(r)&&r._eras.some(e=>e.id===id)).sort((a,b)=>dateOf(a).localeCompare(dateOf(b)));
   for(const r of ordered)byProject.set(r.type==='audio'?groupKey(r):r.id,r);
   const rows=[...byProject.values()];
   if(rows.length)return start(rows[0],rows.map(r=>r.id))

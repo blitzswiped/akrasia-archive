@@ -1,3 +1,4 @@
+.unavailable{display:inline;font:12px/1.3 var(--mono);letter-spacing:.04em;color:#bcbcbc;white-space:nowrap}
 .archivePage,#modal{--paper:#090909;--ink:#fafafa;--accent:#eee;--quiet:#aaa;--space:var(--edge);--rail:0px;--line:#ffffff30;letter-spacing:-.016em}
 .archivePage{max-width:1530px;min-height:75svh;margin:auto;padding:1vh 0 max(52px,8vh)}
 .secondaryPage #field{opacity:0}

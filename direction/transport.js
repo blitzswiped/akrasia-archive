@@ -1,7 +1,8 @@
 // Resolve archive rows to the Ink player. A take belongs to a song, while
 // performances and video have independent positions in the queue.
 import {S,group,title,num,dateOf,isLive,mediaURL,safe,row} from './store.js';
-import {playable,esc,blank,edit,icon,prefs} from './ui.js';
+import {playable,listenable,esc,blank,edit,icon,prefs} from './ui.js';
+import {songStory} from './store.js';
 import * as ink from './engine.js';
 export const media=ink.media;
 const p=ink.player;
@@ -89,13 +90,14 @@ export async function covers(){
 export function info(v){
  const r=v.record;
  return {credits:(r.credits||[]).map(c=>[c.name,c.role].filter(Boolean).join(' / ')).join(', '),
-  context:[r.world_summary,r.notes].filter(Boolean).join('\n\n'),lyrics:(r.synced_lyrics||'').replace(/\[(?:lane|word|glow|speed|style):[^\]]+\]/gi,'')}
+  context:[songStory(r),r.notes].filter(Boolean).join('\n\n'),lyrics:(r.synced_lyrics||'').replace(/\[(?:lane|word|glow|speed|style):[^\]]+\]/gi,'')}
 }
 export async function start(r,queue=[r?.id],at=0,paused=false,open=false){
  if(index())void covers().then(changed=>{if(changed)ink.refreshArt()});
  const target=byRow.get(r?.id);
  if(!target)throw Error('This entry has no recording.');
- const takes=queue.map(id=>byRow.get(id)).filter(Boolean);
+ if(!listenable(r))throw Error('This recording is unavailable.');
+ const takes=queue.map(id=>byRow.get(id)).filter(x=>x&&listenable(x.v.record));
  const playing=ink.start(target.item,target.v,{queue:takes.map(x=>x.item.id),at,paused,open});
  p.takes=new Map(takes.map(x=>[x.item.id,x.v]));
  return playing
@@ -149,10 +151,12 @@ export function tick(t){
 export const commands={
  toggle:ink.toggle,
  play(id){
+  if(!listenable(row(id)))throw Error('This recording is unavailable.');
   if(id===P.id){if(row(id).type==='video'&&ink.ui.scene!=='playing')return ink.visit('playing');return ink.toggle()}
   return start(row(id),[id],0,false,row(id)?.type==='video')
  },
  add(id){
+  if(!listenable(row(id)))throw Error('This recording is unavailable.');
   const x=byRow.get(id);if(!x)return;
   ink.commands.add(x.item.id);
   if(!p.takes)p.takes=new Map();

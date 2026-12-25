@@ -45,11 +45,13 @@ export function hydrate(){
  observer.disconnect();$$('img[data-art]:not([src])').forEach(img=>observer.observe(img))
 }
 export const playable=r=>['audio','video'].includes(r?.type);
-export const play=(r,cls='')=>btn('play','Play '+title(r),r.id,'ib play '+cls,icon('play',16));
+export const listenable=r=>playable(r)&&(!r.unavailable||S.admin);
+export const play=(r,cls='')=>listenable(r)?btn('play','Play '+title(r),r.id,'ib play '+cls,icon('play',16)):playable(r)?`<small class="unavailable">unavailable</small>`:'';
 export function tracks(rows,versions=false){
  return rows.length?`<div class="tracks">${rows.map((r,i)=>{
  const n=versions?0:group(r).length;
- return `<article class="track" data-row="${esc(r.id)}"><small>${pad(i+1)}</small>${playable(r)?play(r):''}<a href="#item/${esc(r.id)}">${art(r,r.type==='image'?'file':'cover')}<span><strong>${esc(title(r))}</strong><em>${esc(r._eras[0]?.name||r.mood||date(dateOf(r),true))}</em></span></a><small>${esc(versions?r.version:isLive(r)?'live':n>1?n+' versions':r.type==='audio'?'recording':r.type)}</small><time>${date(dateOf(r),true)}</time>${ib('more','Options for '+title(r),r.id)}</article>`
+ const state=r.unavailable?'unavailable':versions?r.version:isLive(r)?'live':n>1?n+' versions':r.type==='audio'?'recording':r.type;
+ return `<article class="track" data-row="${esc(r.id)}"><small>${pad(i+1)}</small>${playable(r)?play(r):''}<a href="#item/${esc(r.id)}">${art(r,r.type==='image'?'file':'cover')}<span><strong>${esc(title(r))}</strong><em>${esc(r._eras[0]?.name||r.mood||date(dateOf(r),true))}</em></span></a><small>${esc(state)}</small><time>${date(dateOf(r),true)}</time>${ib('more','Options for '+title(r),r.id)}</article>`
  }).join('')}</div>`:blank('No entries here yet.');
 }
 let timer;

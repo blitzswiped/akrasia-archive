@@ -245,7 +245,7 @@ input[type=range]{padding:0;accent-color:var(--accent);height:28px;cursor:pointe
  .display{padding-right:0}
  .case{width:min(76%,320px)}
  .track{grid-template-columns:38px minmax(0,1fr) 40px;gap:9px}
- .track small{display:none}.track:not(:has(.play)) a{grid-column:1/3}.track a{gap:12px}
+ .track small{display:none}.track .unavailable{display:inline}.track:not(:has(.play)) a{grid-column:1/3}.track a{gap:12px}
  .track .art{width:44px}.track strong{font-size:18px}.track em{font-size:13px}
  .rule{padding:16px 0}.rule h2{font-size:30px}
  .twin .rule{margin-top:0}

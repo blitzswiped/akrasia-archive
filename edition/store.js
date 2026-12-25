@@ -65,9 +65,9 @@ export async function load(){
  if(epoch!==generation)return;
  S.room=room.data||{};
  if(admin){
-  const probes=await Promise.all(['banner_style,banner_url,banner_storage_path','parent_era_id','notes','recording_id'].map((c,i)=>db.from(i===3?'archive_assets':'archive_eras').select(c).limit(0)));
+  const probes=await Promise.all(['banner_style,banner_url,banner_storage_path','parent_era_id','notes','recording_id','unavailable'].map((c,i)=>db.from(i===3||i===4?'archive_assets':'archive_eras').select(c).limit(0)));
   if(epoch!==generation)return;
-  ['banner','parent','notes','attachment'].forEach((k,i)=>S.cap[k]=!probes[i].error);
+  ['banner','parent','notes','attachment','unavailable'].forEach((k,i)=>S.cap[k]=!probes[i].error);
   if(!RELEASE){
    const changes=await local('get',S.user);
    if(epoch!==generation)return;
@@ -84,6 +84,8 @@ export const isLive=r=>['audio','video'].includes(r?.type)&&(/(^|\/)(live|perfor
 export const groupKey=r=>(isLive(r)?'live/':'')+(r.project_key||r.world_title||r.title?.replace(/\s+v\d+\s*$/i,'')||r.id).trim().toLowerCase();
 export const group=r=>S.groups.get(groupKey(r))||[r];
 export const row=id=>S.map?.get(id);
+export const songStory=r=>group(r).map(x=>x.world_summary).find(Boolean)||r?.world_summary||'';
+export const withheld=r=>!!r?.unavailable;
 export function reindex(){
  S.map=new Map(S.rows.map(r=>[r.id,r]));
  if(S.admin)for(const r of S.private)S.map.set(r.id,{...r,_private:true,_eras:[],_tags:[]});S.groups=new Map();
@@ -103,7 +105,7 @@ export function reindex(){
  S.rows.sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||dateOf(b).localeCompare(dateOf(a)));
  for(const r of S.rows){
   r._eras=links.get(r.id)||[];r._tags=joined.get(r.id)||[];
-  r._search=[title(r),r.title,r.filename,r.batch,r.version,r.mood,r.notes,r.text_content,r.synced_lyrics,dateOf(r),...r._tags,...r._tags.flatMap(t=>synonyms.get(t)||[]),...r._eras.map(e=>e.name),...(r.credits||[]).map(c=>c.name+' '+c.role)].join(' ').toLowerCase();
+  r._search=[title(r),r.title,r.filename,r.batch,r.version,r.mood,r.world_summary,r.notes,r.text_content,r.synced_lyrics,dateOf(r),r.unavailable?'unavailable':'',...r._tags,...r._tags.flatMap(t=>synonyms.get(t)||[]),...r._eras.map(e=>e.name),...(r.credits||[]).map(c=>c.name+' '+c.role)].join(' ').toLowerCase();
   if(r.type!=='audio')continue;
   const key=groupKey(r);
   if(!S.groups.has(key))S.groups.set(key,[]);

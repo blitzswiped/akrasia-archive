@@ -152,13 +152,13 @@ function line(item,i,version){
  const exact=version||((browse.month||criteria().rev!==null)?set[0]:null);
  const v=exact||selected(item),key=exact?item.id+':'+takeKey(v):item.id;
  const n=browse.month?set.length+' '+monthName(browse.month)+' '+(set.length===1?'take':'takes'):versions(item);
- const sub=(exact?esc(takeName(v))+' · ':'')+when(v.date);
+ const sub=(exact?esc(takeName(v))+' · ':'')+when(v.date)+(held(v)?' · unavailable':'');
  return `<article class="row ${player.item===item?'active':''}" data-item="${item.id}">
  <small>${pad(i+1)}</small>${cover(item)}
  ${btn(exact?'inspect':'open',title(item)+(exact?' '+takeName(v):''),`<strong>${esc(title(item))}</strong><span>${sub}<span class="mobileCount"> · ${browse.month?set.length+(set.length===1?' take':' takes'):n}</span></span>`,key,'rowTitle')}
  ${btn(browse.month?'monthVersions':'takes',n,n+glyph('down',14),item.id,'count')}
  <span class="time">${lengthLabel(v.duration)}</span>
- ${exact?ib('sample','play '+title(item)+' '+takeName(v),isPlaying(item)&&player.v===v?'pause':'play',key,16,'start minor'):listen(item,'minor')}
+ ${held(v)?'':exact?ib('sample','play '+title(item)+' '+takeName(v),isPlaying(item)&&player.v===v?'pause':'play',key,16,'start minor'):listen(item,'minor')}
  ${ib('more','options for '+title(item),'more',item.id,19)}</article>`
 }
 function selections(){

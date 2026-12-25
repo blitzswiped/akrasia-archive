@@ -57,7 +57,8 @@ function headline(text,tag='h1'){
  const n=Math.max(1,Math.min(2.65,Math.max(...text.split(' ').map(t=>t.length/7),text.length/15)));
  return `<${tag} class="display" style="--length:${n}"><span>${esc(text)}</span></${tag}>`
 }
-const listen=(item,cls='')=>ib('listen',(isPlaying(item)?'pause ':'play ')+title(item),isPlaying(item)?'pause':'play',item.id,cls==='minor'?16:25,'start '+cls);
+const held=v=>!!v?.record?.unavailable&&!ui.admin;
+const listen=(item,cls='')=>held(selected(item))?'':ib('listen',(isPlaying(item)?'pause ':'play ')+title(item),isPlaying(item)?'pause':'play',item.id,cls==='minor'?16:25,'start '+cls);
 function wave(item){
  const v=selected(item),count=116;
  let d='';
@@ -240,6 +241,7 @@ function navigatePlayer(){
  if(ui.scene!=='playing')visit('playing');
 }
 async function start(item,v=newest(item),{queue,at=0,paused=false,open=true}={}){
+ if(held(v)){status('This recording is unavailable.');return}
  const ticket=++player.ticket;
  const swap=player.item===item;
  if(!swap)player.heard=false;
@@ -344,7 +346,7 @@ function drawer(){
  panel('queue',player.list.map((id,i)=>`<div class="queueRow ${player.item.id===id?'active':''}">${btn('queued',title(byId(id)),cover(byId(id))+`<span>${esc(title(byId(id)))}</span>`,id)}${i?ib('raise','move up','up',id,18):''}${player.item.id!==id?ib('drop','remove from queue','cross',id,17):dots}</div>`).join(''))
 }
 function more(item){
- panel(title(item),`<div class="menu">${browse.month&&ui.scene==='songs'?btn('monthVersions','versions in '+monthName(browse.month,true),undefined,item.id):''}${btn('open','open recording',undefined,item.id)}${btn('takes','versions',undefined,item.id)}${btn('add','add to queue',undefined,item.id)}${btn('edit','edit recording',undefined,item.id)}</div>`)
+ panel(title(item),`<div class="menu">${browse.month&&ui.scene==='songs'?btn('monthVersions','versions in '+monthName(browse.month,true),undefined,item.id):''}${held(selected(item))?'<p class="unavailable">This recording is unavailable.</p>':btn('open','open recording',undefined,item.id)}${btn('takes','versions',undefined,item.id)}${held(selected(item))?'':btn('add','add to queue',undefined,item.id)}${btn('edit','edit recording',undefined,item.id)}</div>`)
 }
 function lines(item){
  const content=proof(item).lyrics||'';
@@ -384,7 +386,7 @@ const commands={
  loop(id,el){A.loop=!A.loop;el.classList.toggle('lit',A.loop);el.setAttribute('aria-pressed',A.loop);status(A.loop?'repeat on':'repeat off')},
  mute(id,el){A.muted=!A.muted;el.innerHTML=glyph(A.muted?'mute':'sound',19)},
  queue:drawer,queued(id){start(byId(id),player.takes?.get(id)||selected(byId(id)),{queue:player.list})},
- add(id){modal.close();if(!player.item)start(byId(id),newest(byId(id)),{queue:[id],paused:true,open:false});else if(!player.list.includes(id))player.list.push(id);status('in queue')},
+ add(id){if(held(newest(byId(id)))){status('This recording is unavailable.');return}modal.close();if(!player.item)start(byId(id),newest(byId(id)),{queue:[id],paused:true,open:false});else if(!player.list.includes(id))player.list.push(id);status('in queue')},
  raise(id){const q=player.list,i=q.indexOf(id);if(i>0)[q[i-1],q[i]]=[q[i],q[i-1]];drawer()},
  drop(id){player.list=player.list.filter(x=>x!==id);drawer()}
 };

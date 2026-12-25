@@ -1,5 +1,5 @@
-import {S,row,title,isLive,dateOf,num,group,groupKey,safe} from './store.js';
-import {$,esc,icon,ib,btn,pad,art,play,blank,edit,head,tracks,link,date,option,playable,prefs,color,clamp,has} from './ui.js';
+import {S,row,title,isLive,dateOf,num,group,groupKey,safe,songStory} from './store.js';
+import {$,esc,icon,ib,btn,pad,art,play,blank,edit,head,tracks,link,date,option,playable,listenable,prefs,color,clamp,has} from './ui.js';
 import {lyrics,P} from './player.js';
 export const notes=()=>S.rows.filter(r=>r.type==='text'||r.type==='note');
 export const images=()=>S.rows.filter(r=>r.type==='image');
@@ -7,7 +7,7 @@ const recent=rows=>rows.slice().sort((a,b)=>dateOf(b).localeCompare(dateOf(a)));
 
 const back=(hash,text)=>`<a class="back" href="#${hash}">${icon('back',17)} ${esc(text)}</a>`;
 const stamp=(label)=>`<small class="stamp">${esc(label)}</small>`;
-const cta=(r,text)=>r?btn('play','Play '+title(r),r.id,'primary',icon('play',15)+esc(text)):'';
+const cta=(r,text)=>r&&listenable(r)?btn('play','Play '+title(r),r.id,'primary',icon('play',15)+esc(text))+(r.unavailable?'<p class="unavailable">Marked unavailable for visitors.</p>':''):r?.unavailable?'<p class="unavailable">This recording is unavailable.</p>':'';
 
 export function gallery(rows=images()){
  return rows.length?`<div class="gallery">${rows.map((r,i)=>`<a href="#item/${esc(r.id)}">${art(r,'file','',r.notes||title(r))}<small>${pad(i+1)} / ${esc(title(r))}</small></a>`).join('')}</div>`:blank('No photographs have been added yet.')
@@ -32,8 +32,8 @@ export function item(r){
  const urls=['spotify','apple','soundcloud','youtube'].filter(k=>safe(r[k+'_url']));
  return `<section class="record"><div class="spread">${back(live?'live':'songs',live?'live':'songs')}${edit(r)}${ib('more','Recording options',r.id)}</div><div class="two">
  <div>${art(r)}</div><div>${stamp(live?'live performance':r.type==='video'?'film':'recording')}<h1>${esc(title(r))}</h1><small>${date(dateOf(r))} / ${esc(r.version)} ${r.mood?' · '+esc(r.mood):''}</small>
- <div class="actions">${cta(r,'play '+(r.version||'recording'))}${btn('add','add to queue',r.id,'text',icon('plus',16)+' queue')}</div>
- <p>${esc(r.world_summary||r.notes)}</p>${r.world_summary&&r.notes&&r.notes!==r.world_summary?`<p>${esc(r.notes)}</p>`:''}
+ <div class="actions">${cta(r,'play '+(r.version||'recording'))}${listenable(r)?btn('add','add to queue',r.id,'text',icon('plus',16)+' queue'):''}</div>
+ <p>${esc(songStory(r)||r.notes)}</p>${songStory(r)&&r.notes&&r.notes!==songStory(r)?`<p>${esc(r.notes)}</p>`:''}
  ${contexts(r)} ${r._tags.map(t=>link('songs/'+encodeURIComponent(t),'#'+t,'text')).join(' ')}
  ${(r.credits||[]).map(c=>`<div class="credit"><strong>${esc(c.name)}</strong><small>${esc(c.role)}</small></div>`).join('')}
  ${a?`<small>${esc([a.estimated_bpm?Number(a.estimated_bpm).toFixed(1)+' bpm':'',a.estimated_musical_key,a.estimated_time_signature,a.duration_seconds?Math.round(a.duration_seconds)+' seconds':''].filter(Boolean).join(' / '))}</small>`:''}

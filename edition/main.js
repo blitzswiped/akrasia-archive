@@ -1,5 +1,5 @@
 import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE} from './store.js';
-import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable} from './ui.js';
+import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable,listenable} from './ui.js';
 import {P,commands,start,stop,sync,expanded,media} from './player.js';
 import {pages,catalog,results} from './exhibition.js';
 import {studio,tools,setupStudio} from './studio.js';
@@ -57,7 +57,7 @@ function filter(){
 }
 function options(id){
  const r=row(id);
- dialog(title(r),`<div class="menu">${link('item/'+id,'open details')}${playable(r)?btn('play',P.id===id&&!media.paused?'pause':'listen',id)+btn('add','add to queue',id):''}${btn('share','copy link',id)}${S.admin?btn('edit','edit',id)+(r.type==='audio'?btn('revision','add version',id):'')+btn('remove','remove…',id):''}</div>`)
+ dialog(title(r),`<div class="menu">${link('item/'+id,'open details')}${listenable(r)?btn('play',P.id===id&&!media.paused?'pause':'listen',id)+btn('add','add to queue',id):playable(r)?'<p class="unavailable">This recording is unavailable.</p>':''}${btn('share','copy link',id)}${S.admin?btn('edit','edit',id)+(r.type==='audio'?btn('songStory','song description',id)+btn('unavailable',r.unavailable?'make available':'mark unavailable',id)+btn('revision','add version',id):'')+btn('remove','remove…',id):''}</div>`)
 }
 const actions={
  ...commands,...roomActions,close,menu,settings,more:options,
@@ -68,7 +68,7 @@ const actions={
  clear(){savedSearch=['','all','','newest'];go('songs')},
  year(id){document.getElementById('y'+id)?.scrollIntoView()},
  playEra(id){
-  const used=new Set(),rows=S.rows.filter(r=>playable(r)&&r._eras.some(e=>e.id===id)&&!used.has(groupKey(r))&&used.add(groupKey(r)));
+  const used=new Set(),rows=S.rows.filter(r=>listenable(r)&&r._eras.some(e=>e.id===id)&&!used.has(groupKey(r))&&used.add(groupKey(r)));
   if(rows.length)return start(rows[0],rows.map(r=>r.id))
  },
  async logout(){stop();checked(await db.auth.signOut());go('home')},

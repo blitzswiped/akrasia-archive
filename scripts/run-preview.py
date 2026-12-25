@@ -19,7 +19,7 @@ def build_demo(real=real,sample=sample,ink=False):
   page=page.replace('<title>akrasia / archive</title>','<title>Akrasia · sample studio</title>')
   page=page.replace('<body data-scene="home">','<body data-scene="home"><div class="sample">sample archive · test audio · edits stay on this device</div>')
   (sample/'index.html').write_text(page,'utf8')
-  fake=fake.replace("version:'v2'", "version:'v2',cover_url:location.origin+'/photo.svg'").replace("item('three','in abundance','audio','2025-12-16')","item('three','in abundance','audio','2025-12-16',{cover_url:location.origin+'/photo2.svg'})")
+  fake=fake.replace("version:'v2'", "version:'v2',cover_url:location.origin+'/photo.svg'").replace("item('three','in abundance','audio','2025-12-16')","item('three','in abundance','audio','2025-12-16',{cover_url:location.origin+'/photo2.svg'})").replace("{id:'era',visibility:'public',name:'first light'","{id:'era',visibility:'public',cover_url:location.origin+'/photo.svg',name:'first light'")
   with (sample/'page.css').open('a',encoding='utf8') as css:
    css.write('.sample{font:12px/1.3 monospace;text-align:center;background:#eee;color:#111;padding:6px}')
  (sample/'fixture.js').write_text(fake,'utf8')

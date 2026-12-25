@@ -1,5 +1,5 @@
 import {S,db,RELEASE,row,group,title,mediaURL,dateOf} from './store.js';
-import {$,$$,esc,pad,date,icon,btn,ib,art,edit,link,hydrate,playable,prefs,toast,fail,go,refresh,blank} from './ui.js';
+import {$,$$,esc,pad,date,icon,btn,ib,art,edit,link,hydrate,playable,listenable,prefs,toast,fail,go,refresh,blank} from './ui.js';
 export const media=$('#media');
 export const P={id:null,queue:[],ticket:0,error:'',loop:false,returnTo:'home',pending:false};
 const clock=t=>Number.isFinite(t)?Math.floor(t/60)+':'+pad(Math.floor(t%60)):'0:00';
@@ -12,10 +12,11 @@ export function stop(){
 }
 export async function start(r,queue,at=0,paused=false){
  if(!playable(r))throw Error('This entry has no audio.');
+ if(!listenable(r))throw Error('This recording is unavailable.');
  const token=++P.ticket;
  media.pause();media.removeAttribute('src');media.load();
- P.queue=[...new Set([r.id,...(queue||P.queue)].filter(id=>playable(row(id))))];
- if(queue?.includes(r.id))P.queue=[...new Set(queue.filter(id=>playable(row(id))))];
+ P.queue=[...new Set([r.id,...(queue||P.queue)].filter(id=>listenable(row(id))))];
+ if(queue?.includes(r.id))P.queue=[...new Set(queue.filter(id=>listenable(row(id))))];
  P.id=r.id;P.pending=true;P.error='';render();
  try{
   const url=await mediaURL(r);

@@ -110,6 +110,7 @@ alter table public.archive_assets add column if not exists world_title text defa
 alter table public.archive_assets add column if not exists asset_role text default 'version';
 alter table public.archive_assets add column if not exists credits jsonb default '[]'::jsonb;
 alter table public.archive_assets add column if not exists world_summary text default '';
+alter table public.archive_assets add column if not exists unavailable boolean not null default false;
 alter table public.archive_assets add column if not exists object_style text default 'case';
 alter table public.archive_assets add column if not exists source_kind text default '';
 alter table public.archive_assets add column if not exists source_project_id text default '';
