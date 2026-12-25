@@ -290,7 +290,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
         {x: width * 0.81, y: height * 0.54, size: width * 0.95, mx: width * 0.5, my: height * 0.58},
       ]
     : [
-        {x: width * 0.16, y: height * 0.56, size: Math.min(width * 0.55, height * 0.94), mx: width * 0.04, my: height * 0.55},
+        {x: width * 0.16, y: height * 0.56, size: Math.min(width * 0.55, height * 0.94), mx: width * 0.13, my: height * 0.55},
         {x: width * 0.43, y: height * 0.38, size: Math.min(width * 0.59, height * 1.05), mx: width * 0.36, my: height * 0.3},
         {x: width * 0.79, y: height * 0.25, size: Math.min(width * 0.72, height * 1.1), mx: width * 0.7, my: height * 0.2},
         {x: width * 0.77, y: height * 0.48, size: Math.min(width * 0.5, height * 0.94), mx: width * 0.66, my: height * 0.62},
@@ -395,7 +395,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
 
             <Plane opacity={planeLife(t, 22.9)} z={10}>
               <PrintLayer print={ready.prints[1]} amount={1} size={portrait ? width * 1.1 : height * 0.92} x={portrait ? width * 0.55 : width * 0.62} y={portrait ? height * 0.32 : height * 0.38} opacity={0.28} color={0} stain={0.2} />
-              <div style={{position: "absolute", left: portrait ? 40 : 88, right: portrait ? 40 : 72, bottom: portrait ? 160 : 78}}>
+              <div style={{position: "absolute", left: portrait ? 40 : 88, right: portrait ? 40 : 72, bottom: portrait ? 248 : 78}}>
                 <div style={{display: "flex", alignItems: "baseline", gap: 18, marginBottom: 18}}>
                   <div style={{fontSize: portrait ? 34 : 42, letterSpacing: "-0.045em"}}>angel’s music archive</div>
                   <div style={{font: "14px Consolas, monospace", color: "#c5c5c5"}}>{archive.songs} songs  /  {archive.recordings.toLocaleString("en-US")} recordings</div>
@@ -468,6 +468,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
             </Plane>
 
             <Plane opacity={planeLife(t, 35.9)} z={20}>
+              <PrintLayer print={ready.prints[0]} amount={1} size={portrait ? width * 1.08 : height * 0.96} x={portrait ? width * 0.58 : width * 0.72} y={portrait ? height * 0.34 : height * 0.46} opacity={0.34} color={0} stain={0.22} />
               <div style={{position: "absolute", inset: portrait ? "18% 8%" : "16% 10%", display: "grid", gap: 28}}>
                 {[prints[2], prints[3]].map((print) => (
                   <div key={print.title}>
@@ -517,7 +518,7 @@ export const Film = ({portrait}: {portrait: boolean}) => {
               <nav style={{position: "absolute", left: portrait ? 48 : 72, top: portrait ? 128 : 108, display: "flex", flexDirection: "column", gap: portrait ? 10 : 14, fontSize: portrait ? 18 : 22}}>
                 <span>songs</span><span>eras</span><span>search</span>
               </nav>
-              <div style={{position: "absolute", left: portrait ? 40 : 72, right: portrait ? 40 : 72, bottom: portrait ? 70 : 48}}>
+              <div style={{position: "absolute", left: portrait ? 40 : 72, right: portrait ? 40 : 72, bottom: portrait ? 188 : 48}}>
                 <div style={{display: "flex", alignItems: "baseline", gap: 18, marginBottom: 14}}>
                   <div style={{fontSize: portrait ? 30 : 40, letterSpacing: "-0.045em"}}>angel’s music archive</div>
                   <div style={{font: "13px Consolas, monospace", color: "#c5c5c5"}}>{archive.songs} songs  /  {archive.recordings.toLocaleString("en-US")} recordings</div>
