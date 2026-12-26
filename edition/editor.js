@@ -138,12 +138,13 @@ export function editItem(key,type='audio',parent){
  ${area('lyrics',`<p>One line at a time. Place the cursor on a line and mark the playhead.</p>${field('synced_lyrics','Lyrics with optional [mm:ss.xx] times',r.synced_lyrics,'area','rows="12"')}${key?btn('audition','play / pause',key,'text')+btn('markLine','stamp line',key,'text'):''}`)}
  ${area('credits and streaming',field('credits','One per line, name | role',(r.credits||[]).map(c=>c.name+' | '+(c.role||'')).join('\n'),'area')+['spotify','apple','youtube','soundcloud'].map(k=>field(k+'_url',k,r[k+'_url'],'url','pattern="https://.+"')).join(''))}
  ${S.cap.meta?area('tempo and key',field('estimated_bpm','Tempo in BPM',meta.estimated_bpm,'number','min="20" max="400" step=".001"')+field('estimated_musical_key','Key',meta.estimated_musical_key,'text','maxlength="40"')+field('estimated_time_signature','Time signature',meta.estimated_time_signature,'text','maxlength="20"')):''}
- ${area('recording details',field('world_title','Shared song name',r.world_title)+'<p>Song description is edited from the song, not from this version. Version notes stay on this recording.</p>'+field('project_key','Group versions under this key',r.project_key)+(S.cap.unavailable||!RELEASE?`<label class="check"><input type="checkbox" name="unavailable" ${((original.id?group(original):parent?group(parent):[r]).filter(x=>x.type==='audio').length&&(original.id?group(original):parent?group(parent):[r]).filter(x=>x.type==='audio').every(x=>x.unavailable))?'checked':''}>Mark this song unavailable</label>`:''))}`;
+ ${area('recording details',field('world_title','Shared song name',r.world_title)+field('project_key','Group versions under this key',r.project_key)+(S.cap.unavailable||!RELEASE?`<label class="check"><input type="checkbox" name="unavailable" ${((original.id?group(original):parent?group(parent):[r]).filter(x=>x.type==='audio').length&&(original.id?group(original):parent?group(parent):[r]).filter(x=>x.type==='audio').every(x=>x.unavailable))?'checked':''}>Mark this song unavailable</label>`:''))}`;
  const f=form(parent?'add a version':(key?'edit ':'new ')+(performance?'performance':({text:'note',image:'photograph',video:'film',audio:'recording'}[type]||type)),`
  ${field('title','Title',r.title,'text','required maxlength="120"')}
  ${text?field('text_content','Note',r.text_content,'area','required'):key?'':file('asset',image?'Photograph':'Recording',image?artTypes:performance?'audio/*,video/*':type+'/*',true)}
  <div class="pair">${field('asset_date','Date',r.asset_date,'date')}${field('asset_time','Time',r.asset_time,'time','step="1"')}</div>
  ${field('notes',image?'Caption':sound?'Version notes':'Context',r.notes,'area')}
+ ${sound?field('world_summary','Song description',songStory(r)||r.world_summary||'','area','maxlength="4000"')+'<p>This description belongs to the song. Each version keeps its own notes.</p>':''}
  ${sound?soundFields:capRecording(r)}
  ${area('organization',field('batch','Folder',r.batch||(performance?'live':'__root__'),'text','required list="folders"')+`<datalist id="folders">${[...new Set([...S.folders.map(x=>x.path),...S.rows.map(x=>x.batch)])].map(x=>option(x,x)).join('')}</datalist>`+field('sort_order','Archive position',r.sort_order||0,'number')+pick('asset_role','Role',['version','visual','note','artifact'],r.asset_role||(text?'note':image?'visual':'version')))}
  ${S.cap.tags&&S.cap.joins&&S.tags.length?area('tags',S.tags.map(t=>`<label class="check"><input type="checkbox" name="tag" value="${esc(t.id)}" ${r._tags?.includes(t.name)?'checked':''}>${esc(t.name)}</label>`).join('')):''}
@@ -166,6 +167,7 @@ export function editItem(key,type='audio',parent){
   }
   if(sound)await artwork(data,d,r,'cover','covers');
   await save('rows',data,key?'update':'insert');
+  if(sound)await shareSongStory(data.id,d.world_summary||'');
   if(sound){
    if(S.cap.unavailable||!RELEASE){
     const takes=group(row(data.id)).filter(x=>x.type==='audio'&&!isLive(x));

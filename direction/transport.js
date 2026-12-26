@@ -89,8 +89,9 @@ export async function covers(){
 }
 export function info(v){
  const r=v.record;
+ const story=songStory(r),note=versionNote(r);
  return {credits:(r.credits||[]).map(c=>[c.name,c.role].filter(Boolean).join(' / ')).join(', '),
-  context:[songStory(r),versionNote(r)].filter(Boolean).join('\n\n'),lyrics:(r.synced_lyrics||'').replace(/\[(?:lane|word|glow|speed|style):[^\]]+\]/gi,'')}
+  story,note,context:[story,note].filter(Boolean).join('\n\n'),lyrics:(r.synced_lyrics||'').replace(/\[(?:lane|word|glow|speed|style):[^\]]+\]/gi,'')}
 }
 export async function start(r,queue=[r?.id],at=0,paused=false,open=false){
  if(index())void covers().then(changed=>{if(changed)ink.refreshArt()});

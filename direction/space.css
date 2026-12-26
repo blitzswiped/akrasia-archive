@@ -107,6 +107,11 @@ body[data-scene=playing]:before{background:radial-gradient(ellipse 46% 48% at 28
 .controls{width:min(43%,640px);margin-right:2%}
 .controls .display{font-size:calc(clamp(78px,8.4vw,177px)/var(--length));margin:.14em 0 .16em -.045em}
 .controls .under,.revSelect span{color:#bcbcbc}
+.storyOpen{display:block;width:100%;text-align:left;margin:.15em 0 .55em;color:#d6d6d6;justify-content:flex-start}
+.storyOpen .songStory,.storyOpen .takeStory{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:1.42;font-weight:400}
+.storyOpen .takeStory{margin-top:8px;color:#b7b7b7;font-size:15px;-webkit-line-clamp:2}
+.storyOpen .takeStory .micro{display:block;margin-bottom:2px}
+.panelBody .songStory{font-size:19px;line-height:1.45;margin-bottom:18px}
 .revSelect{font-size:20px;gap:6px;min-height:46px}
 .revSelect svg{margin-left:5px}
 .progress{margin-top:clamp(30px,5.5vh,76px)}
@@ -291,7 +296,8 @@ summary{cursor:pointer;font-size:19px;min-height:46px;padding:7px 0}
  .controls .transport{margin-top:6px}
  .controls .transport>div{gap:6vw}
  .controls .start{width:62px;height:62px}
- .secondary{margin-top:21px;gap:20px;padding-top:9px}
+ .secondary{margin-top:21px;gap:16px;padding-top:9px;flex-wrap:wrap}
+ .storyOpen .songStory,.storyOpen .takeStory{font-size:15px}
  .catalog{padding-top:83px}
  .sectionHead{align-items:start;flex-direction:column;gap:24px;margin-bottom:15px}
  .sectionHead h1{font-size:74px}
@@ -370,7 +376,8 @@ summary{cursor:pointer;font-size:19px;min-height:46px;padding:7px 0}
  .progress{margin-top:10px}
  .progress .wave{height:39px;margin-bottom:0}
  .controls .transport{margin-top:5px}
- .secondary{padding-top:2px;margin-top:10px;gap:14px}
+ .secondary{padding-top:2px;margin-top:10px;gap:12px;flex-wrap:wrap}
+ .storyOpen .songStory,.storyOpen .takeStory{-webkit-line-clamp:2;font-size:14px}
  .playerTop{top:3px;width:40%}
  .brand{font-size:17px}
  .playerTop .icon{margin-right:0}

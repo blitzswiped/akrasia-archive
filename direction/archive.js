@@ -1,4 +1,4 @@
-import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE} from './store.js';
+import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE,songStory,versionNote} from './store.js';
 import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable,listenable} from './ui.js';
 
 import * as ink from './engine.js';
@@ -97,12 +97,13 @@ function panel(content){
  return t.innerHTML
 }
 const activeRecord=id=>ink.selected(ink.byId(id)).record;
+ink.commands.songStory=id=>{try{requireAdmin();ink.modal.close();tools.songStory(activeRecord(id).id)}catch(e){fail(e)}};
 ink.attach({
  ready:()=>opened&&S.ready,lookup:transport.lookup,info:transport.info,
  skin:(item,v)=>v.cover?{...item,cover:v.cover}:item,
  source:v=>mediaURL(v.record),autoplay:()=>prefs('autoplay')!==false,heard:transport.heard,
  tick:transport.tick,sync:transport.sync,before,page,after,previous:()=>previous,label,panel,
- permitted:cmd=>cmd==='studio'||(cmd==='edit'&&S.admin),
+ permitted:cmd=>cmd==='studio'||((cmd==='edit'||cmd==='songStory')&&S.admin),
  earlyName:()=>S.eras[0]?.name,
  related(text){
   const terms=text.trim().toLowerCase().split(/\s+/);
@@ -124,10 +125,11 @@ ink.attach({
  edit(id){try{requireAdmin();ink.modal.close();tools.edit(activeRecord(id).id)}catch(e){fail(e)}},
  details(id){ink.modal.close();go('item/'+encodeURIComponent(activeRecord(id).id))},
  notes(id){
-  const r=activeRecord(id);
+  const r=activeRecord(id),story=songStory(r),note=versionNote(r);
   const linked=S.rows.filter(x=>x.recording_id===r.id&&!playable(x));
-  ink.panel('recording notes',`<div class="copy">${esc(transport.info({record:r}).context||'No notes for this version.')}</div>
-   <div class="menu">${linked.map(x=>link('item/'+x.id,title(x))).join('')}${S.admin?ink.btn('edit','edit notes',undefined,id):''}</div>`)
+  ink.panel('song story',`${story?`<p class="songStory">${esc(story)}</p>`:'<p class="copy">No song description yet.</p>'}
+   <p class="micro">${esc(r.version||'this version')}</p><div class="copy">${esc(note||'No notes for this version.')}</div>
+   <div class="menu">${linked.map(x=>link('item/'+x.id,title(x))).join('')}${S.admin?ink.btn('songStory','edit song description',undefined,id)+ink.btn('edit','edit this version',undefined,id):''}</div>`)
  }
 });
 

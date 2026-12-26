@@ -99,17 +99,21 @@ function playing(){
  const item=player.item;
  if(!item)return empty('Choose a recording to listen.',`<a href="#songs">browse songs ${glyph('right',18)}</a>`);
  const v=player.v;
- return `<section class="listening"><div class="playerTop">${btn('min','minimize',glyph('down',23)+' minimize','','under')}${artSwitch(item)}${!connected||ui.admin?ib('edit','edit this recording','edit',item.id,18):''}</div>
+ const canEdit=!connected||ui.admin;
+ const story=proof(item).story||'',note=proof(item).note||proof(item).context||'';
+ const storyBody=(story?`<span class="songStory">${esc(story)}</span>`:'')+(note&&note!==story?`<span class="takeStory"><span class="micro">${esc(takeName(v))} note</span>${esc(note)}</span>`:'');
+ return `<section class="listening"><div class="playerTop">${btn('min','minimize',glyph('down',23)+' minimize','','under')}${artSwitch(item)}${canEdit?ib('edit','edit this recording','edit',item.id,18):''}</div>
  ${sleeve(item)}<div class="controls">
  <div class="kicker">${dots}${micro('angel   /   '+when(v.date))}</div>
  ${headline(title(item))}
+ ${storyBody?btn('notes','read the song story',storyBody,item.id,'storyOpen'):canEdit?btn('edit','add the story of this song','add the story of this song',item.id,'under storyOpen'):''}
  <div class="spread">
  ${btn('takes','choose version',esc(takeName(v))+' <span>'+(connected?item.versions.length+' take'+(item.versions.length===1?'':'s'):'of '+item.versions[0].n)+'</span> '+glyph('down',19),item.id,'revSelect')}
  ${btn('details','recording details','recording details '+glyph('out',16),item.id,'under')}
  </div>
  <div class="progress">${wave(item)}<div class="spread"><span class="time" data-elapsed>0:00</span><span class="time" data-duration>${lengthLabel(v.duration)}</span></div></div>
  <div class="transport">${ib('loop','repeat recording','loop','',20,A.loop?'lit':'')}<div>${ib('prev','previous song','prev','',23)}${listen(item)}${ib('next','next song','next','',23)}</div>${ib('queue','queue','queue','',23)}</div>
- <div class="secondary">${btn('lyrics','lyrics','lyrics',item.id,'under')}${btn('notes','notes','notes',item.id,'under')}${btn('art','original artwork','artwork',item.id,'under')}${ib('mute','toggle sound',A.muted?'mute':'sound','',19)}</div>
+ <div class="secondary">${btn('lyrics','lyrics','lyrics',item.id,'under')}${btn('notes','song story','story',item.id,'under')}${btn('art','original artwork','artwork',item.id,'under')}${canEdit?btn('edit','edit this song','edit',item.id,'under'):''}${ib('mute','toggle sound',A.muted?'mute':'sound','',19)}</div>
  </div></section>`
 }
 function updateDock(){
@@ -396,7 +400,7 @@ document.addEventListener('click',e=>{
  if(link){if(link.classList.contains('skip')){e.preventDefault();main.focus();return}if(modal.open)modal.close();if(link.hash&&!e.metaKey&&!e.ctrlKey){e.preventDefault();if(link.hash==='#songs')navigateCollection();else visit(link.hash.slice(1))}return}
  if(!el)return;
  const cmd=el.dataset.cmd;
- if(connected&&['discard','reset','studio','edit'].includes(cmd)&&!archive.permitted(cmd))return;
+ if(connected&&['discard','reset','studio','edit','songStory'].includes(cmd)&&!archive.permitted(cmd))return;
  if(Object.hasOwn(commands,cmd))commands[cmd](el.dataset.key,el)
 });
 document.addEventListener('input',e=>{
