@@ -23,7 +23,7 @@
  auth:{onAuthStateChange(fn){cb=fn},getSession:async()=>({data:{session:signed?{user}:null}}),getUser:async()=>({data:{user}}),signOut:async()=>{signed=false;cb('SIGNED_OUT');return {}}},
  rpc:async name=>({data:name==='is_akrasia_admin'?admin:[]}),
  from(table){
-  return {select(field){this.field=field;return this},order(){return this},eq(){return this},range(a,b){return params.has('offline')&&table==='archive_assets'?{error:{message:'Connection failed'}}:{data:(tables[table]||[]).slice(a,b+1)}},maybeSingle(){return {data:null}},limit(){return {error:params.has('old')&&(this.field.includes('banner')||this.field.includes('unavailable'))?{message:'column missing'}:null}},insert(){window.writes.push(table);throw Error('unexpected insert')},update(){window.writes.push(table);throw Error('unexpected edit')},upsert(){window.writes.push(table);throw Error('unexpected upsert')},delete(){window.writes.push(table);throw Error('unexpected delete')}}
+  return {select(field){this.field=field;return this},order(){return this},eq(){return this},range(a,b){return params.has('offline')&&table==='archive_assets'?{error:{message:'Connection failed'}}:{data:(tables[table]||[]).slice(a,b+1)}},maybeSingle(){return {data:null}},limit(n){if(!n)return {error:params.has('old')&&(this.field.includes('banner')||this.field.includes('unavailable'))?{message:'column missing'}:null};return {data:(tables[table]||[]).slice(0,n)}},insert(){window.writes.push(table);throw Error('unexpected insert')},update(){window.writes.push(table);throw Error('unexpected edit')},upsert(){window.writes.push(table);throw Error('unexpected upsert')},delete(){window.writes.push(table);throw Error('unexpected delete')}}
  }
  };
  window.supabase={createClient:()=>sdk}

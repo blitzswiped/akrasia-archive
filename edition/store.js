@@ -6,6 +6,9 @@ export let db;
 export function checked(r){if(r.error)throw Error(r.error.message);return r.data}
 export const safe=url=>/^https:\/\/[^/\s]+\/|^blob:/.test(url||'')?url:'';
 export function requireAdmin(){if(!S.admin||!S.user)throw Error('Sign in to the studio to make changes.')}
+async function recentChanges(){
+ return checked(await db.from('archive_changelog').select('*').order('happened_at',{ascending:false}).limit(200))
+}
 export async function all(table,order){
  const out=[];
  for(let i=0;;i+=500){
@@ -51,7 +54,7 @@ export async function load(){
  if(epoch!==generation)return;
  S.admin=admin;S.user=admin?session.user.id:'';S.errors=[];S.preview=[];
  const keys=Object.keys(schema).filter(k=>admin||!['sources','reviews','private','messages','bans','shows'].includes(k));
- const requests=await Promise.allSettled(keys.map(k=>all(...schema[k])));
+ const requests=await Promise.allSettled(keys.map(k=>k==='changes'?recentChanges():all(...schema[k])));
  if(epoch!==generation)return;
  for(const k in schema)S[k]=[];
  for(const [i,r] of requests.entries()){
