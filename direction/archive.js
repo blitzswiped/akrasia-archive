@@ -36,7 +36,7 @@ function applyTestVersion(){
 }
 
 let previous='home',last='',loading=false,opened=false;
-const label=k=>({gallery:'photos',history:'recent',updates:'log',password:'studio',item:sectionFor(row(path()[1]))})[k]||k;
+const label=k=>({gallery:'photos',history:'recent',updates:'log',password:'studio',missing:'archive',item:sectionFor(row(path()[1]))})[k]||k;
 function sectionFor(r){
  if(!r)return 'archive';
  if(r.type==='image')return 'photos';
