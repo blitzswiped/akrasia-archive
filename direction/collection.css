@@ -27,7 +27,7 @@ body:has([data-cmd=art]:is(:hover,:focus-visible)) #paper canvas{filter:grayscal
 #mural{position:absolute;inset:0;opacity:0;transition:opacity .55s var(--ease),transform .9s var(--ease);transform:scale(1.07);overflow:hidden}
 [data-scene=home] #mural{opacity:1;transform:scale(1)}
 [data-scene=home] #field,[data-scene=home] #shade{opacity:0}
-[data-scene=home] #environment:after{background:linear-gradient(180deg,#06060633,transparent 30%,transparent 68%,#07070755 80%,#070707 95%),linear-gradient(125deg,#07070744 1%,transparent 30%);height:100%}
+[data-scene=home] #environment:after{background:linear-gradient(180deg,#06060688,transparent 38%,transparent 62%,#07070777 76%,#070707 92%),linear-gradient(125deg,#070707b3 3%,transparent 26%);height:100%}
 .print{position:absolute;left:var(--px);top:var(--py);width:var(--size);aspect-ratio:1;transform:translate3d(calc(-50% + var(--mx,0px)),calc(-50% + var(--my,0px)),0);transition:transform 1.7s var(--ease),opacity .74s,filter .62s var(--ease);will-change:transform}
 .print canvas{width:100%;height:100%;position:absolute;inset:0;transition:opacity .9s var(--ease),transform 1.7s var(--ease)}
 .print canvas:first-child{opacity:0;transform:scale(.94)}
@@ -44,14 +44,10 @@ body:has([data-cmd=art]:is(:hover,:focus-visible)) #paper canvas{filter:grayscal
 .point{position:absolute;top:var(--y);left:var(--x);transform:translateY(-50%);gap:11px;height:55px;z-index:1;pointer-events:auto;text-align:left;color:white}
 .point:active{transform:translateY(-50%) scale(.97)}
 .point:before{content:"";position:absolute;inset:-20px -23px;background:radial-gradient(ellipse,#0009,transparent 72%);z-index:-1}
-.point i{position:relative;isolation:isolate;border:0;border-radius:0;display:grid;place-items:center;width:34px;height:34px;background:transparent;box-shadow:none;transition:color .35s,transform .6s var(--ease)}
-.point i:before,.point i:after{content:"";position:absolute;pointer-events:none}
-.point i:before{inset:-28%;z-index:-1;background:radial-gradient(circle at 30% 26%,#3e3e3ecc,#121212d6 74%);-webkit-mask:var(--blot) center/contain no-repeat;mask:var(--blot) center/contain no-repeat;filter:drop-shadow(0 6px 10px #0008)}
-.point i:after{inset:-46%;z-index:-2;background:#ffffff28;-webkit-mask:var(--blot-wet) center/contain no-repeat;mask:var(--blot-wet) center/contain no-repeat}
+.point i{border-radius:100%;border:1px solid #ffffffa1;display:grid;place-items:center;width:29px;height:29px;background:#16161666;box-shadow:0 0 0 6px #10101014;transition:color .35s,background .35s,box-shadow .5s,transform .6s var(--ease)}
 .point span{font-size:clamp(17px,1.46vw,26px);letter-spacing:-.028em;font-weight:525;text-shadow:0 1px 10px #000,0 1px 3px #0009}
 .point small{position:absolute;opacity:0;display:block;transition:transform .4s var(--ease),opacity .35s;transform:translateY(-6px);white-space:nowrap;font-size:12px}
-.point:is(:hover,:focus) i{color:black;transform:rotate(8deg)}
-.point:is(:hover,:focus) i:before{background:radial-gradient(circle at 30% 26%,#fff,#ddd);-webkit-mask-image:var(--blot-wet);mask-image:var(--blot-wet)}
+.point:is(:hover,:focus) i{background:white;color:black;box-shadow:0 0 0 8px #ffffff1c;transform:rotate(90deg)}
 .point:is(:hover,:focus) small{opacity:1;transform:translateY(3px)}
 .point0{--x:4%;--y:55%}
 .point1{--x:36%;--y:30%}

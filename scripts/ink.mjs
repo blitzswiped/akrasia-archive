@@ -31,5 +31,5 @@ export function buildInk(root,out){
  emit('index.html',html);
  const core=['space','collection','songs','reactions'].map(n=>read('direction/'+n+'.css')).join('\n').replace('TYPE_FILE','type.woff2');
  const sections=read('edition/page.css').replace(/^@font-face[^\n]*/,'')+'\n'+read('edition/studio.css');
- emit('page.css',core+'\n@scope (.archivePage, #modal) {\n'+sections+'\n}\n'+read('direction/archive.css')+'\n'+read('direction/glass.css'));
+ emit('page.css',core+'\n@scope (.archivePage, #modal) {\n'+sections+'\n}\n'+read('direction/archive.css'));
 }

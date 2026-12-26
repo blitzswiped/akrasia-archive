@@ -18,66 +18,10 @@ function grain(){
  for(let i=0;i<frame.data.length;i+=4){
   frame.data[i]=frame.data[i+1]=frame.data[i+2]=next()*255;frame.data[i+3]=255
  }
-  ctx.putImageData(frame,0,0);
+ ctx.putImageData(frame,0,0);
  document.getElementById('grain').style.backgroundImage='url('+c.toDataURL()+')'
 }
 grain();
-// A faint second impression of the print, laid over the type and controls.
-const stain=(()=>{
- const canvas=document.getElementById('stain');
- let frame=0;
- function paint(){
-  if(!canvas)return;
-  const dpr=Math.min(devicePixelRatio||1,1.25),w=innerWidth,h=innerHeight;
-  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
-  const ctx=canvas.getContext('2d');
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,w,h);
-  const draw=(el,alpha,box=el&&el.getBoundingClientRect())=>{
-   if(!el||alpha<=.01||!box)return;
-   if(box.width<2||box.height<2)return;
-   ctx.globalAlpha=alpha;
-   ctx.drawImage(el,box.left,box.top,box.width,box.height)
-  };
-  const scene=document.body.dataset.scene;
-  if(scene==='home'){
-   for(const print of document.querySelectorAll('#mural .print')){
-    const sheet=print.querySelector('canvas:last-child');
-    const lit=print.classList.contains('litPrint')||print.classList.contains('inPlay');
-    ctx.filter=lit?'none':'grayscale(1)';
-    draw(sheet,lit?.34:.2)
-   }
-  }else{
-   const paperEl=document.getElementById('paper');
-   const sheet=paperEl&&paperEl.querySelector('canvas');
-   const lit=paperEl&&(paperEl.classList.contains('inPlay')||paperEl.classList.contains('overArt'));
-   ctx.filter=lit?'none':'grayscale(1)';
-   const pair=document.querySelector('.pairArt canvas');
-   if(pair&&sheet)draw(sheet,.34,pair.getBoundingClientRect());
-   else{
-    const field=document.getElementById('field');
-    const fade=field?Number(getComputedStyle(field).opacity)||0:0;
-    draw(sheet,(scene==='playing'?.15:.22)*Math.max(fade,.4))
-   }
-  }
-  ctx.filter='none';
-  ctx.globalAlpha=1
- }
- let until=0;
- function follow(){
-  frame=0;paint();
-  const moving=!still()&&!document.hidden&&(performance.now()<until||document.body.dataset.scene==='home'||document.body.classList.contains('running'));
-  if(moving)frame=requestAnimationFrame(follow)
- }
- function wake(){until=performance.now()+1500;if(!frame)frame=requestAnimationFrame(follow)}
- addEventListener('resize',wake);
- document.addEventListener('visibilitychange',wake);
- new MutationObserver(wake).observe(document.body,{attributes:true,attributeFilter:['data-scene','class']});
- const wall=document.getElementById('mural');
- if(wall)new MutationObserver(wake).observe(wall,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
- wake();
- return {paint,wake}
-})();
 const painting=(()=>{
  const paper=document.getElementById('paper');
  const cache=new Map();
@@ -144,7 +88,7 @@ const painting=(()=>{
    const grain=(random()+random()-1)*(22+tone*.27);
    const l=7+(Math.max(0,(tone-12)*contrast)+grain)*density+edge*(tone*.56+16)*density;
    for(let channel=0;channel<3;channel++)dst[q+channel]=l+(ref[p+channel]-tone)*density;
-   dst[q+3]=Math.round(255*Math.min(1,density*1.08+edge*.55));
+   dst[q+3]=255;
   }
   ctx.putImageData(output,0,0);
   return {src,wet,n,w}
@@ -155,8 +99,7 @@ const painting=(()=>{
   let copy=box.querySelector('canvas');
   if(!copy){copy=makeCanvas(620);box.replaceChildren(copy)}
   const ctx=copy.getContext('2d');
-  ctx.globalCompositeOperation='copy';ctx.drawImage(art,0,0,620,620);
-  stain.wake()
+  ctx.globalCompositeOperation='copy';ctx.drawImage(art,0,0,620,620)
  }
  async function show(item){
   paper.dataset.work=item.id;
@@ -184,7 +127,7 @@ const painting=(()=>{
    if(epoch!==ticket)return;
    cancelAnimationFrame(frame);
    output.globalCompositeOperation='source-over';output.drawImage(src,0,0);
-   paper.replaceChildren(canvas);paper.dataset.ready=item.id;commit=null;imprint();stain.wake()
+   paper.replaceChildren(canvas);paper.dataset.ready=item.id;commit=null;imprint()
   };
   commit=finish;
   if(still()||document.hidden)return finish();
