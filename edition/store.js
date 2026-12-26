@@ -241,15 +241,7 @@ export async function publishStaged(){
    }
    continue;
   }
-  for(const value of values){
-   let q=db.from(table).update(Object.fromEntries(Object.entries(value).filter(([k])=>!ids.includes(k))));
-   for(const id of ids)q=q.eq(id,value[id]);
-   const updated=await q.select(pk);
-   if(updated.error)throw Error(updated.error.message);
-   if(updated.data?.length)continue;
-   if(change.key==='eras'&&!value.slug)value.slug=(value.name||'era').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+String(value.id).slice(0,5);
-   checked(await db.from(table).insert(value).select(pk));
-  }
+  checked(await db.from(table).upsert(values,{onConflict:pk}).select(pk));
  }
  return S.preview.length;
 }

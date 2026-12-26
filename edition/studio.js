@@ -243,7 +243,7 @@ export const tools={
  newEntry(){dialog('create',`<div class="menu">${[['audio','recording'],['text','note'],['image','photograph'],['live','performance'],['video','film']].map(([t,label])=>action('create',label,t)).join('')}${action('newEra','era')}${link('studio/import','BandLab import')}</div>`)},
  remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
  discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),
- publishPreview:()=>confirmChange('save to the archive','Write the staged edits from this browser into the shared archive? Visitors will see public changes.',async()=>{const count=await publishStaged();toast(count+' staged changes saved to the archive');return 'studio/settings'},'save to the archive'),
+ publishPreview:()=>confirmChange('save to the archive','Write the staged edits from this browser into the shared archive? Visitors will see public changes.',async()=>{await publishStaged();return 'studio/settings'},'save to the archive','Saved to the archive'),
  async exportPreview(){
   const staged=await stagedPreview();
   let home=[];try{home=JSON.parse(localStorage.getItem(homeKey)||'[]')}catch{}

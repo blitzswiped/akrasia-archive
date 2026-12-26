@@ -9,7 +9,7 @@ const artTypes='image/png,image/jpeg,image/gif,image/webp,image/avif';
 const artInput=(kind,label,r)=>`${file(kind,label,artTypes)}${field(kind+'_url',label+' URL',r[kind+'_url'],'url','pattern="https://.+"')}${r[kind+'_storage_path']||r[kind+'_url']?`<label class="check"><input type="checkbox" name="remove_${kind}">Unlink current ${kind}</label>`:''}`;
 const area=(label,body,open=false)=>`<details ${open?'open':''}><summary>${esc(label)}</summary><div class="form">${body}</div></details>`;
 export const slug=t=>t.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||crypto.randomUUID();
-export function form(name,body,submit,label='save changes'){
+export function form(name,body,submit,label='save changes',saved=''){
  requireAdmin();dialog(name,`<form class="form" id="editor">${body}<div class="commit"><small>${RELEASE?'archive':'local preview'}</small>${btn('proof','preview','','text')}<button class="primary">${esc(label)}</button></div></form>`,'wide');
  const f=$('#editor');f.addEventListener('invalid',e=>{const d=e.target.closest('details');if(d)d.open=true},true);
  f.onsubmit=async e=>{
@@ -19,7 +19,7 @@ export function form(name,body,submit,label='save changes'){
    requireAdmin();for(const x of $$('[required]:not([type=file])',f))if(!x.value.trim())throw Error('Fill in '+x.name+'.');
    const dest=await submit(Object.fromEntries(d),f,d);
    if(f.isConnected)close();if(dest)go(dest);else refresh();
-   toast(RELEASE?'Saved':'Saved to this browser preview')
+   toast(saved||(RELEASE?'Saved':'Saved to this browser preview'))
   }catch(err){fail(err)}finally{b.disabled=false}
  };return f
 }
@@ -30,8 +30,8 @@ export function proof(){
  f.insertAdjacentHTML('beforebegin',`<div id="proof"><h3>${esc(d.get('title')||d.get('name')||'review changes')}</h3>${rows.map(([k,v])=>`<p><small>${esc(k.replaceAll('_',' '))}</small><br>${esc(v)}</p>`).join('')}${btn('proof','back to editing','','text')}</div>`);
  $('#modal').scrollTop=0
 }
-export function confirmChange(title,copy,run,label='confirm'){
- form(title,`<p>${esc(copy)}</p>`,run,label);$('[data-do=proof]').remove()
+export function confirmChange(title,copy,run,label='confirm',saved=''){
+ form(title,`<p>${esc(copy)}</p>`,run,label,saved);$('[data-do=proof]').remove()
 }
 async function artwork(data,d,r,k,folder){
  const url=d[k+'_url'].trim(),path=k+'_storage_path';
