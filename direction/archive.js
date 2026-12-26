@@ -69,7 +69,7 @@ function before(target){
   const see=new Set(listParam('see'));
   const section=k==='era'?'eras':k==='item'?sectionFor(row(id)):k;
   const open=k==='home'||k==='playing'||(k==='item'&&row(id))||see.has(section)||(section==='songs'&&see.has('songs'));
-  if(!open)return 'home';
+  if(!open)return k==='item'?'missing':'home';
  }
  return k==='era'&&!id?'eras':(['home','songs','playing','live','password','studio'].includes(k)||Object.hasOwn(pages,k))?k:'missing'
 }
@@ -92,7 +92,7 @@ function page(k){
   const films=S.rows.filter(r=>r.type==='video'&&!isLive(r));
   html=live(program)+(films.length?'<div class="rule"><h2>films</h2></div>'+films.map(r=>link('item/'+r.id,title(r),'text')).join(''):'')
  }
- else html=Object.hasOwn(pages,k)?pages[k](id):blank('Page unavailable.',link('home','return home'));
+ else html=Object.hasOwn(pages,k)?pages[k](id):blank(S.guest?'This song is not in this test version.':'Page unavailable.',link('home','return home'));
  return `<div class="archivePage">${html}</div>`
 }
 function after(k){

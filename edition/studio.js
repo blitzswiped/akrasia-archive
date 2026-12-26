@@ -25,6 +25,7 @@ export function setupStudio(tab){
   list();$('#find').oninput=e=>{filter=e.target.value;list()};
   $('#shelf').onchange=e=>{const el=e.target;if(el.checked)selected.add(el.value);else selected.delete(el.value);count()}
  }
+ if(tab==='test')bindTestSongs();
  if(tab==='import')prepareImport()
 }
 function eraList(){
@@ -130,13 +131,36 @@ function testSongs(){
  return songs.sort((a,b)=>title(a).localeCompare(title(b)));
 }
 function studioHome(){try{return JSON.parse(localStorage.getItem(homeKey)||'[]')}catch{return []}}
+function songChecks(name,songs,on){
+ return songs.map(r=>`<label class="check" data-song="${esc(title(r).toLowerCase())}"><input type="checkbox" name="${name}" value="${esc(r.id)}" ${on(r)?'checked':''}><span>${esc(title(r))}${name==='song'?`<small>${group(r).length} version${group(r).length===1?'':'s'}</small>`:''}</span></label>`).join('')||'<p>No songs yet.</p>'
+}
+function filterTestList(findId,listId){
+ const find=$('#'+findId),list=$('#'+listId);if(!find||!list)return;
+ const q=find.value.trim().toLowerCase();
+ for(const row of $$('label.check',list))row.hidden=!!q&&!row.dataset.song.includes(q)
+}
+function bindTestSongs(){
+ for(const [findId,listId] of [['testSongFind','testSongList'],['testHomeFind','testHomeList']]){
+  const find=$('#'+findId);if(!find)continue;
+  find.oninput=()=>filterTestList(findId,listId);
+  find.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+ }
+}
+function setVisibleSongs(name,on){
+ for(const input of $$('#testVersion [name='+name+']'))if(!input.closest('label').hidden)input.checked=on
+}
 function testVersion(){
  const songs=testSongs(),home=new Set(studioHome());
  return `<h2>test version</h2><p>Choose the songs and places someone can open, then copy a link. The link only includes recordings already visible in the archive.</p>
  <form class="form" id="testVersion">
- <fieldset><legend>songs they can hear</legend><div class="eraSongList">${songs.map(r=>`<label class="check"><input type="checkbox" name="song" value="${esc(r.id)}" checked><span>${esc(title(r))}<small>${group(r).length} version${group(r).length===1?'':'s'}</small></span></label>`).join('')||'<p>No songs yet.</p>'}</div></fieldset>
+ <fieldset><legend>songs they can hear</legend>
+ <label>Find a song<input id="testSongFind" type="search" placeholder="Title" autocomplete="off"></label>
+ <div class="actions">${btn('selectTest','select','','text')}${btn('deselectTest','deselect','','text')}</div>
+ <div class="eraSongList" id="testSongList">${songChecks('song',songs,()=>true)}</div></fieldset>
  <fieldset><legend>what they can explore</legend>${explore.map(([k,n])=>`<label class="check"><input type="checkbox" name="see" value="${k}" ${k==='songs'||k==='eras'?'checked':''}>${n}</label>`).join('')}</fieldset>
- <fieldset><legend>home page songs</legend><p>Pick up to four. These also become the home page on this browser.</p><div class="eraSongList">${songs.map(r=>`<label class="check"><input type="checkbox" name="home" value="${esc(r.id)}" ${home.has(r.id)?'checked':''}><span>${esc(title(r))}</span></label>`).join('')}</div></fieldset>
+ <fieldset><legend>home page songs</legend><p>Pick up to four. These also become the home page on this browser.</p>
+ <label>Find a song<input id="testHomeFind" type="search" placeholder="Title" autocomplete="off"></label>
+ <div class="eraSongList" id="testHomeList">${songChecks('home',songs,r=>home.has(r.id))}</div></fieldset>
  <div class="actions">${btn('saveHome','save home songs','','text')}${btn('copyTest','copy test link','','primary')}${btn('openTest','open test version','','text')}</div>
  </form>`
 }
@@ -220,6 +244,8 @@ export const tools={
  remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
  discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),
  password:()=>go('password'),review,bulk:organize,
+ selectTest(){setVisibleSongs('song',true)},
+ deselectTest(){setVisibleSongs('song',false)},
  saveHome(){const home=chosen('home');if(home.length>4)throw Error('Choose up to four home page songs.');localStorage.setItem(homeKey,JSON.stringify(home));refresh();toast(home.length?'Home page songs saved on this browser':'Home page songs cleared')},
  async copyTest(){const href=testHref();try{await navigator.clipboard.writeText(href);toast('Test link copied')}catch{dialog('test link',`<p class="copy">${esc(href)}</p><p>Copy this link and send it.</p>`)}},
  openTest(){location.href=testHref()},

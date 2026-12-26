@@ -46,7 +46,12 @@
 #modal .eraSongList,.archivePage .eraSongList{max-height:min(46vh,420px);overflow:auto;display:flex;flex-direction:column;margin-top:4px}
 .archivePage #testVersion fieldset{border:0;padding:0;margin:22px 0}
 .archivePage #testVersion legend{font-size:22px;margin-bottom:8px}
-.archivePage #testVersion .actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:18px}
+.archivePage #testVersion .actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px}
+.archivePage #testVersion label.check{display:flex;flex-direction:row;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:11px 0;color:white}
+.archivePage #testVersion label.check span{min-width:0}
+.archivePage #testVersion label.check small{margin-left:auto;color:#aaa}
+.archivePage #testVersion label.check[hidden]{display:none}
+.archivePage #testVersion input[type=checkbox]{width:20px;height:20px;padding:0;margin:0;border:1px solid #fff6;background:transparent;flex:none}
 #modal #editor .eraSongList label.check{flex-direction:row;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:11px 0;color:white}
 #modal #editor .eraSongList label.check span{min-width:0}
 #modal #editor .eraSongList input[type=checkbox]{display:inline-block;width:20px;height:20px;padding:0;margin:0;border:1px solid #fff6;background:transparent;flex:none}
