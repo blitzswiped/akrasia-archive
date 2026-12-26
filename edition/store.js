@@ -195,6 +195,18 @@ export async function save(key,values,action='upsert'){
  }
  if(epoch===generation){apply(change);reindex()}
 }
+export async function stagedPreview(){
+ requireAdmin();if(RELEASE)return {changes:[],files:[]};
+ const changes=S.preview||[],files=[];
+ const paths=new Set(changes.flatMap(c=>c.values.flatMap(v=>[v.storage_path,v.cover_storage_path,v.banner_storage_path].filter(x=>x?.startsWith('preview/')).map(x=>(c.key==='private'?'private-live-assets':'archive-assets')+'/'+x))));
+ for(const path of paths){
+  const blob=await local('get',S.user+'/'+path);
+  if(!blob)continue;
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)});
+  files.push({path,type:blob.type||'application/octet-stream',data});
+ }
+ return {savedAt:new Date().toISOString(),changes,files};
+}
 export async function resetPreview(){
  requireAdmin();if(RELEASE)return;
  const user=S.user,changes=S.preview;
