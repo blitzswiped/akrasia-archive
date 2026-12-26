@@ -207,6 +207,52 @@ export async function stagedPreview(){
  }
  return {savedAt:new Date().toISOString(),changes,files};
 }
+async function publishFile(path,bucket){
+ const blob=await local('get',S.user+'/'+bucket+'/'+path);
+ if(!blob)throw Error('A preview file is missing from this browser.');
+ const dest=path.replace(/^preview\//,'');
+ const sent=await db.storage.from(bucket).upload(dest,blob,{upsert:true,contentType:blob.type||'application/octet-stream'});
+ if(sent.error)throw Error(sent.error.message);
+ return dest;
+}
+export async function publishStaged(){
+ requireAdmin();if(RELEASE)throw Error('This archive already saves directly.');
+ if(!S.preview.length)throw Error('No staged changes on this browser.');
+ const uploaded=new Map();
+ for(const change of S.preview){
+  const [table,pk]=schema[change.key],ids=pk.split(',');
+  const bucket=change.key==='private'?'private-live-assets':'archive-assets';
+  const values=[];
+  for(const value of change.values){
+   const next=Object.fromEntries(Object.entries(value).filter(([k])=>!k.startsWith('_')&&k!=='unavailable'));
+   for(const field of ['storage_path','cover_storage_path','banner_storage_path']){
+    const path=next[field];
+    if(!path?.startsWith('preview/'))continue;
+    if(!uploaded.has(path))uploaded.set(path,await publishFile(path,bucket));
+    next[field]=uploaded.get(path);
+   }
+   values.push(next);
+  }
+  if(change.remove){
+   for(const value of values){
+    let q=db.from(table).delete();
+    for(const id of ids)q=q.eq(id,value[id]);
+    checked(await q.select(pk));
+   }
+   continue;
+  }
+  for(const value of values){
+   let q=db.from(table).update(Object.fromEntries(Object.entries(value).filter(([k])=>!ids.includes(k))));
+   for(const id of ids)q=q.eq(id,value[id]);
+   const updated=await q.select(pk);
+   if(updated.error)throw Error(updated.error.message);
+   if(updated.data?.length)continue;
+   if(change.key==='eras'&&!value.slug)value.slug=(value.name||'era').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+String(value.id).slice(0,5);
+   checked(await db.from(table).insert(value).select(pk));
+  }
+ }
+ return S.preview.length;
+}
 export async function resetPreview(){
  requireAdmin();if(RELEASE)return;
  const user=S.user,changes=S.preview;

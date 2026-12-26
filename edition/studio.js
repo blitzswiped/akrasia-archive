@@ -1,4 +1,4 @@
-import {S,db,checked,save,resetPreview,stagedPreview,requireAdmin,load,upload,RELEASE,row,title,isLive,group} from './store.js';
+import {S,db,checked,save,resetPreview,stagedPreview,publishStaged,requireAdmin,load,upload,RELEASE,row,title,isLive,group} from './store.js';
 import {$,$$,esc,btn,ib,icon,dialog,link,close,refresh,toast,go,blank,playable,option,head,tracks} from './ui.js';
 import {P,start,stop,media,commands} from './player.js';
 import {editEra,editItem,proof,confirmChange,remove,markLine,addLinks,eraChoices,form,field,pick,slug,editSongStory,markSongUnavailable} from './editor.js';
@@ -119,7 +119,7 @@ function settings(){
  return `<h2>connection</h2><p>${RELEASE?'Archive writes enabled.':'Edits are stored on this browser for this account. Clearing site data removes them.'}</p>
  ${S.errors.length?`<p role="alert">Unavailable collections · ${esc(S.errors.join(', '))}</p>`:''}
  ${['rows','eras','banner','attachment','sources','reviews','private'].map(k=>`<div class="credit">${k}<small>${S.cap[k]?'available':'unavailable'}</small></div>`).join('')}
- ${RELEASE?action('password','change password'):''}${action('logout','sign out')}${RELEASE?'':action('exportPreview','download staged edits')+' '+action('discard','discard staged edits')}`
+ ${RELEASE?action('password','change password'):''}${action('logout','sign out')}${RELEASE?'':action('publishPreview','save staged edits to the archive')+' '+action('exportPreview','download staged edits')+' '+action('discard','discard staged edits')}`
 }
 function testSongs(){
  const seen=new Set(),songs=[];
@@ -243,6 +243,7 @@ export const tools={
  newEntry(){dialog('create',`<div class="menu">${[['audio','recording'],['text','note'],['image','photograph'],['live','performance'],['video','film']].map(([t,label])=>action('create',label,t)).join('')}${action('newEra','era')}${link('studio/import','BandLab import')}</div>`)},
  remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
  discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),
+ publishPreview:()=>confirmChange('save to the archive','Write the staged edits from this browser into the shared archive? Visitors will see public changes.',async()=>{const count=await publishStaged();toast(count+' staged changes saved to the archive');return 'studio/settings'},'save to the archive'),
  async exportPreview(){
   const staged=await stagedPreview();
   let home=[];try{home=JSON.parse(localStorage.getItem(homeKey)||'[]')}catch{}
