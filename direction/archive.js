@@ -1,9 +1,9 @@
-import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE,songStory,versionNote} from './store.js';
+import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE,songStory,versionNote,reindex,group} from './store.js';
 import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable,listenable} from './ui.js';
 
 import * as ink from './engine.js';
 import * as transport from './player.js';
-import {mediaURL,dateOf,group} from './store.js';
+import {mediaURL,dateOf} from './store.js';
 import {pages} from './exhibition.js';
 const {P,commands,start,stop,media}=transport;
 import {studio,tools,setupStudio} from './studio.js';
@@ -12,6 +12,28 @@ const main=$('#main'),modal=$('#modal');
 const path=()=>location.hash.slice(1).split('/').map(x=>{try{return decodeURIComponent(x)}catch{return ''}});
 const links=[['songs','songs'],['eras','eras'],['timeline','timeline'],['live','live'],['notes','notes'],['gallery','photos']];
 const initial=new URLSearchParams(location.search);
+const homeKey='akrasia.ink.home.v1';
+const testLink=()=>initial.has('test');
+const listParam=key=>(initial.get(key)||'').split(',').map(x=>{try{return decodeURIComponent(x)}catch{return ''}}).filter(Boolean);
+function savedHome(){try{return JSON.parse(localStorage.getItem(homeKey)||'[]').filter(Boolean).slice(0,4)}catch{return []}}
+function applyTestVersion(){
+ if(!testLink())return;
+ const allow=new Set(listParam('songs')),see=new Set(listParam('see'));
+ const songOpen=r=>group(r).some(x=>allow.has(x.id));
+ S.rows=S.rows.filter(r=>{
+  if(r._private)return false;
+  if(r.type==='audio'&&!isLive(r))return songOpen(r);
+  if(isLive(r)||r.type==='video')return see.has('live');
+  if(r.type==='text')return see.has('notes')&&(!r.recording_id||allow.has(r.recording_id)||songOpen(row(r.recording_id)||{}));
+  if(r.type==='image')return see.has('gallery')&&(!r.recording_id||allow.has(r.recording_id)||songOpen(row(r.recording_id)||{}));
+  return false;
+ });
+ const kept=new Set(S.rows.map(r=>r.id));
+ S.links=S.links.filter(l=>kept.has(l.asset_id));
+ S.eras=S.eras.filter(e=>see.has('eras')&&S.links.some(l=>l.era_id===e.id));
+ S.admin=false;S.user='';S.private=[];S.guest=true;
+ reindex();
+}
 
 let previous='home',last='',loading=false,opened=false;
 const label=k=>({gallery:'photos',history:'recent',updates:'log',password:'studio',item:sectionFor(row(path()[1]))})[k]||k;
@@ -22,10 +44,13 @@ function sectionFor(r){
  return isLive(r)?'live':'songs'
 }
 function navigation(){
- const routes=[['home','home'],...links,['history','recently played'],['updates','archive log']];
+ const see=S.guest?new Set(listParam('see')):null;
+ const open=links.filter(([key])=>!see||see.has(key));
+ const routes=[['home','home'],...open,...(S.guest?[]:[['history','recently played'],['updates','archive log']])];
+ if(S.guest&&see?.has('history'))routes.push(['history','recently played']);
  if(P.id)routes.splice(1,0,['playing','now playing']);
  ink.panel('akrasia / '+label(ink.ui.scene==='home'?'archive':ink.ui.scene),`<div class="routes">${routes.map(([key,name],i)=>`<a href="#${key}" ${path()[0]===key?'aria-current="page"':''}>${ink.micro(String(i+1).padStart(2,'0'))}<span>${name}</span>${ink.glyph('out',18)}</a>`).join('')}</div>
- <div class="options">${ink.btn('search','search songs')}${ink.btn('preferences','settings')}<a href="#studio">${S.admin?'studio':'sign in'}</a></div>`,'map connectedMenu')
+ <div class="options">${ink.btn('search','search songs')}${ink.btn('preferences','settings')}${S.guest?'<a href="'+esc(location.pathname+(initial.has('staff')?'?staff':''))+'">leave test version</a>':'<a href="#studio">'+(S.admin?'studio':'sign in')+'</a>'}</div>`,'map connectedMenu')
 }
 function before(target){
  const [section,id]=path(),k=section||'home';
@@ -40,6 +65,12 @@ function before(target){
  }
  if(transport.index())void transport.covers().then(changed=>{if(changed)ink.refreshArt()});
  ink.ui.admin=S.admin;
+ if(S.guest){
+  const see=new Set(listParam('see'));
+  const section=k==='era'?'eras':k==='item'?sectionFor(row(id)):k;
+  const open=k==='home'||k==='playing'||(k==='item'&&row(id))||see.has(section)||(section==='songs'&&see.has('songs'));
+  if(!open)return 'home';
+ }
  return k==='era'&&!id?'eras':(['home','songs','playing','live','password','studio'].includes(k)||Object.hasOwn(pages,k))?k:'missing'
 }
 function program(active,performances){
@@ -67,6 +98,14 @@ function page(k){
 function after(k){
  const id=path()[1];
  document.body.classList.toggle('secondaryPage',!!$('.archivePage'));
+ if(S.guest){
+  const see=new Set(listParam('see'));
+  for(const a of $$('#mast nav a')){
+   const href=a.getAttribute('href')||'';
+   if(href==='#songs')a.hidden=!see.has('songs');
+   if(href==='#era'||href==='#eras')a.hidden=!see.has('eras');
+  }
+ }
  if(k==='studio'&&S.admin)setupStudio(id);
  if(k==='live')enter();
  if(k==='item'&&row(id)?.type==='text'&&!row(id).text_content&&row(id).storage_path)readFile(row(id));
@@ -108,12 +147,14 @@ ink.attach({
  related(text){
   const terms=text.trim().toLowerCase().split(/\s+/);
   const match=s=>terms.every(t=>s.toLowerCase().includes(t));
-  const others=[...S.eras.filter(e=>match([e.name,e.description,e.notes].join(' '))).map(e=>['era/'+e.id,e.name,'era']),
+  const see=S.guest?new Set(listParam('see')):null;
+  const others=[...(see&&!see.has('eras')?[]:S.eras.filter(e=>match([e.name,e.description,e.notes].join(' '))).map(e=>['era/'+e.id,e.name,'era'])),
     ...S.rows.filter(r=>(r.type!=='audio'||isLive(r))&&match(r._search)).map(r=>['item/'+r.id,title(r),sectionFor(r)])];
   if(!others.length)return '';
   return `<section class="relatedSearch">${ink.micro('elsewhere in the archive')}${others.map(([path,name,type])=>`<a href="#${esc(path)}"><span>${esc(name)}</span>${ink.micro(type)}${ink.glyph('out',18)}</a>`).join('')}</section>`
  },
  door(){
+  if(S.guest&&!listParam('see').includes('eras'))return '';
   const era=S.eras[0];if(!era)return '';
   const first=ink.library.find(item=>item.versions.some(v=>v.record._eras.includes(era)));
   return `<a class="eraDoor" href="#era/${esc(era.id)}"><span>${ink.micro('chapter 01  /  '+(era.start_date||'eras'))}<strong>${esc(era.name)} ${ink.glyph('out',27)}</strong></span>${first?ink.cover(first):''}</a>`
@@ -223,7 +264,7 @@ main.addEventListener('touchend',e=>{
  if(Math.abs(x)>55&&Math.abs(x)>Math.abs(y)*1.5)$(x>0?'.neighbors a:first-child':'.neighbors a:last-child')?.click();touch=null
 });
 
-window.addEventListener('redraw',()=>{if(opened)ink.render()});
+window.addEventListener('redraw',()=>{if(!opened)return;ink.showHome(testLink()?(listParam('home').length?listParam('home'):listParam('songs')):savedHome());ink.render()});
 window.addEventListener('identityclear',()=>{
  opened=false;previous='home';last='';close();modal.replaceChildren();leave();transport.reset()
 });
@@ -231,6 +272,8 @@ async function boot(){
  if(loading)return;loading=true;
  try{
   if(db)await load();else await connect(boot);
+  applyTestVersion();
+  ink.setHome(testLink()? (listParam('home').length?listParam('home'):listParam('songs')) : savedHome());
   if(!location.hash&&initial.has('admin'))history.replaceState(null,'','#studio');
 
   if(!S.ready)return;

@@ -1,7 +1,8 @@
 // Derive the calendar and every route into a song from one set of takes.
 const calendar=new Map(), years=[], historyKey='akrasia.ink.history.v1';
 const browse={view:'discover',pair:0,month:'',group:'',year:'',routes:[],recent:[]};
-let prints=[],pairs=[];
+let prints=[],pairs=[],homeIds=[];
+function setHome(ids){homeIds=(ids||[]).filter(Boolean).slice(0,4)}
 function prepareCollection(){
  calendar.clear();years.length=0;browse.pair=0;
  for(const song of library)for(const take of song.versions){
@@ -21,6 +22,8 @@ function prepareCollection(){
  try{browse.recent=JSON.parse(localStorage.getItem(historyKey)||'[]').filter(r=>byId(r.id)?.versions.some(x=>takeKey(x)===String(r.n))).slice(0,6)}catch{browse.recent=[]}
 }
 function refreshPrints(){
+ const chosen=homeIds.map(id=>library.find(item=>item.id===id||item.versions.some(v=>v.record.id===id))).filter(Boolean);
+ if(chosen.length){prints=[...new Set(chosen)].slice(0,4);return}
  prints=['ucla','unlock','how much?','saving'].map(originalName).filter(Boolean);
  if(connected)prints=[...new Set([...prints,...library].filter(x=>x.cover).concat(library))].slice(0,4)
 }

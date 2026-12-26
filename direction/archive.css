@@ -43,7 +43,10 @@
 #modal .form :is(input:not([type=checkbox],[type=radio]),select,textarea),.archivePage :is(input:not([type=checkbox],[type=radio]),select,textarea){background:#141414;color:white;border:1px solid #fff4;padding:12px 10px;max-width:100%;border-radius:0}
 #modal .form :is(input,textarea,select):focus-visible,.archivePage :focus-visible,#modal :focus-visible{outline:2px solid white;outline-offset:3px}
 #modal .form label.check{gap:12px}
-#modal .eraSongList{max-height:min(46vh,420px);overflow:auto;display:flex;flex-direction:column;margin-top:4px}
+#modal .eraSongList,.archivePage .eraSongList{max-height:min(46vh,420px);overflow:auto;display:flex;flex-direction:column;margin-top:4px}
+.archivePage #testVersion fieldset{border:0;padding:0;margin:22px 0}
+.archivePage #testVersion legend{font-size:22px;margin-bottom:8px}
+.archivePage #testVersion .actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:18px}
 #modal #editor .eraSongList label.check{flex-direction:row;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:11px 0;color:white}
 #modal #editor .eraSongList label.check span{min-width:0}
 #modal #editor .eraSongList input[type=checkbox]{display:inline-block;width:20px;height:20px;padding:0;margin:0;border:1px solid #fff6;background:transparent;flex:none}

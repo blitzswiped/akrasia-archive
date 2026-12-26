@@ -2,7 +2,8 @@
 // as a local proof without these exports or any network access.
 export {A as media,ui,browse,player,library,selected,render,visit,start,stop,state,toggle,
          commands,drawer,takes,panel,btn,ib,glyph,micro,esc,byId,cover,
-         status,modal,routeQueue,painting,skin,prepareCollection,historyKey};
+         status,modal,routeQueue,painting,skin,prepareCollection,historyKey,setHome};
+export function showHome(ids){setHome(ids);refreshPrints();if(ui.scene==='home'&&archive?.ready())render()}
 export function attach(controller,actions){
  archive=controller;
  Object.assign(commands,actions)

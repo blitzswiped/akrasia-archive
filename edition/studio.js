@@ -4,7 +4,9 @@ import {P,start,stop,media,commands} from './player.js';
 import {editEra,editItem,proof,confirmChange,remove,markLine,addLinks,eraChoices,form,field,pick,slug,editSongStory,markSongUnavailable} from './editor.js';
 import {hostSet} from './live.js';
 import {importer,prepareImport,importTools} from './import.js';
-const sections={library:'collection',eras:'eras',shows:'live',import:'import',review:'review',settings:'settings'};
+const sections={library:'collection',eras:'eras',shows:'live',test:'test version',import:'import',review:'review',settings:'settings'};
+const homeKey='akrasia.ink.home.v1';
+const explore=[['songs','songs'],['eras','eras'],['timeline','timeline'],['live','live'],['notes','notes'],['gallery','photos'],['history','recently played']];
 let filter='',selected=new Set();
 window.addEventListener('identityclear',()=>{filter='';selected.clear()});
 const action=(v,text,id='')=>btn(v,text,id,'text');
@@ -118,6 +120,35 @@ function settings(){
  ${['rows','eras','banner','attachment','sources','reviews','private'].map(k=>`<div class="credit">${k}<small>${S.cap[k]?'available':'unavailable'}</small></div>`).join('')}
  ${RELEASE?action('password','change password'):''}${action('logout','sign out')}${RELEASE?'':action('discard','discard staged edits')}`
 }
+function testSongs(){
+ const seen=new Set(),songs=[];
+ for(const r of S.rows.filter(x=>x.type==='audio'&&!isLive(x)&&!x._private)){
+  const key=group(r).map(x=>x.id).sort().join('|');
+  if(seen.has(key))continue;
+  seen.add(key);songs.push(r);
+ }
+ return songs.sort((a,b)=>title(a).localeCompare(title(b)));
+}
+function studioHome(){try{return JSON.parse(localStorage.getItem(homeKey)||'[]')}catch{return []}}
+function testVersion(){
+ const songs=testSongs(),home=new Set(studioHome());
+ return `<h2>test version</h2><p>Choose the songs and places someone can open, then copy a link. The link only includes recordings already visible in the archive.</p>
+ <form class="form" id="testVersion">
+ <fieldset><legend>songs they can hear</legend><div class="eraSongList">${songs.map(r=>`<label class="check"><input type="checkbox" name="song" value="${esc(r.id)}" checked><span>${esc(title(r))}<small>${group(r).length} version${group(r).length===1?'':'s'}</small></span></label>`).join('')||'<p>No songs yet.</p>'}</div></fieldset>
+ <fieldset><legend>what they can explore</legend>${explore.map(([k,n])=>`<label class="check"><input type="checkbox" name="see" value="${k}" ${k==='songs'||k==='eras'?'checked':''}>${n}</label>`).join('')}</fieldset>
+ <fieldset><legend>home page songs</legend><p>Pick up to four. These also become the home page on this browser.</p><div class="eraSongList">${songs.map(r=>`<label class="check"><input type="checkbox" name="home" value="${esc(r.id)}" ${home.has(r.id)?'checked':''}><span>${esc(title(r))}</span></label>`).join('')}</div></fieldset>
+ <div class="actions">${btn('saveHome','save home songs','','text')}${btn('copyTest','copy test link','','primary')}${btn('openTest','open test version','','text')}</div>
+ </form>`
+}
+function chosen(name){return $$('#testVersion [name='+name+']:checked').map(x=>x.value)}
+function testHref(){
+ const songs=chosen('song'),see=chosen('see'),home=chosen('home');
+ if(!songs.length)throw Error('Choose at least one song.');
+ if(home.length>4)throw Error('Choose up to four home page songs.');
+ if(home.some(id=>!songs.includes(id)))throw Error('Home page songs need to be in the songs they can hear.');
+ const q=new URLSearchParams({test:'1',songs:songs.join(','),see:see.join(','),home:(home.length?home:songs.slice(0,4)).join(',')});
+ return location.origin+location.pathname+'?'+q+'#home';
+}
 function reviews(){
  const list=S.reviews.filter(x=>!['accepted','rejected'].includes(x.status));
  return `<h2>private drafts</h2><p>Listen before accepting a suggestion. Check each value against the recording.</p>${list.map(x=>`<div class="credit"><div>${esc(title(row(x.asset_id)))}<br><small>${esc(x.kind)} · ${esc(x.status)}</small></div>${action('review','review',x.id)}</div>`).join('')||blank('No drafts waiting for review.')}`
@@ -126,7 +157,7 @@ export function studio(tab){
  requireAdmin();if(!Object.hasOwn(sections,tab))tab='library';
  return `<section class="studio"><div class="spread"><h1>studio</h1>${btn('newEntry','create','','primary',icon('plus',18)+' create')}</div>
  <p class="stamp">${RELEASE?'archive connected':'preview · edits stay on this device'}</p>
- <div class="workspace"><aside>${Object.entries(sections).map(([k,n])=>link('studio/'+k,n,k===tab?'on':'')).join('')}</aside><section>${({library,eras:eraList,shows,import:importer,review:reviews,settings})[tab]()}</section></div></section>`
+ <div class="workspace"><aside>${Object.entries(sections).map(([k,n])=>link('studio/'+k,n,k===tab?'on':'')).join('')}</aside><section>${({library,eras:eraList,shows,test:testVersion,import:importer,review:reviews,settings})[tab]()}</section></div></section>`
 }
 function organize(){
  const ids=[...selected].filter(row);if(!ids.length)throw Error('Select at least one entry.');
@@ -189,6 +220,9 @@ export const tools={
  remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
  discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),
  password:()=>go('password'),review,bulk:organize,
+ saveHome(){const home=chosen('home');if(home.length>4)throw Error('Choose up to four home page songs.');localStorage.setItem(homeKey,JSON.stringify(home));refresh();toast(home.length?'Home page songs saved on this browser':'Home page songs cleared')},
+ async copyTest(){const href=testHref();try{await navigator.clipboard.writeText(href);toast('Test link copied')}catch{dialog('test link',`<p class="copy">${esc(href)}</p><p>Copy this link and send it.</p>`)}},
+ openTest(){location.href=testHref()},
  folder:()=>form('new folder',field('path','Folder path','','text','required'),d=>save('folders',{path:d.path.trim()},'insert')),
  selectBatch(){const rows=filtered(),all=rows.every(r=>selected.has(r.id));for(const r of rows)all?selected.delete(r.id):selected.add(r.id);list()},
  show:queueEditor,
