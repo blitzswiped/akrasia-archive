@@ -113,7 +113,7 @@ function playing(){
  </div>
  <div class="progress">${wave(item)}<div class="spread"><span class="time" data-elapsed>0:00</span><span class="time" data-duration>${lengthLabel(v.duration)}</span></div></div>
  <div class="transport">${ib('loop','repeat recording','loop','',20,A.loop?'lit':'')}<div>${ib('prev','previous song','prev','',23)}${listen(item)}${ib('next','next song','next','',23)}</div>${ib('queue','queue','queue','',23)}</div>
- <div class="secondary">${btn('lyrics','lyrics','lyrics',item.id,'under')}${btn('notes','song story','story',item.id,'under')}${btn('art','original artwork','artwork',item.id,'under')}${canEdit?btn('edit','edit this song','edit',item.id,'under'):''}${ib('mute','toggle sound',A.muted?'mute':'sound','',19)}</div>
+ <div class="secondary">${btn('lyrics','lyrics','lyrics',item.id,'under')}${btn('notes','song story','story',item.id,'under')}${btn('art','original artwork','artwork',item.id,'under')}${canEdit?btn('edit','edit this version','edit',item.id,'under')+btn('songStory','song description','song description',item.id,'under')+btn('unavailable',v.record?.unavailable?'make available':'mark unavailable',v.record?.unavailable?'make available':'mark unavailable',v.record?.id||item.id,'under')+btn('addVersion','add version','add version',item.id,'under')+btn('remove','remove this version','remove this version',item.id,'under'):''}${ib('mute','toggle sound',A.muted?'mute':'sound','',19)}</div>
  </div></section>`
 }
 function updateDock(){
@@ -342,7 +342,7 @@ function takes(item,list=item.versions){
  ui.panel=item.id;
  const v=selected(item);
  panel('versions',`<h3>${esc(title(item))}</h3><p class="hint">Choose a take to hear the same moment in another recording.</p>
- ${list===item.versions?'':btn('takes','show all versions','all '+versions(item)+' '+glyph('right',16),item.id,'under')}<div class="takes">${list.map((x,i)=>`<button type="button" data-cmd="revision" data-key="${esc(takeKey(x))}" aria-label="${esc(x.label?takeName(x)+', '+when(x.date):'version '+x.n)}" ${v===x?'aria-current="true"':''}><span>${esc(takeName(x))}</span><span>${when(x.date)}</span><small>${lengthLabel(x.duration)}</small>${v===x?dots:glyph('right',17)}</button>`).join('')}</div>`);
+ ${list===item.versions?'':btn('takes','show all versions','all '+versions(item)+' '+glyph('right',16),item.id,'under')}<div class="takes">${list.map(x=>`<div class="takeRow"><button type="button" data-cmd="revision" data-key="${esc(takeKey(x))}" aria-label="${esc(x.label?takeName(x)+', '+when(x.date):'version '+x.n)}" ${v===x?'aria-current="true"':''}><span>${esc(takeName(x))}</span><span>${when(x.date)}${x.record?.unavailable?' · unavailable':''}</span><small>${lengthLabel(x.duration)}</small>${v===x?dots:glyph('right',17)}</button>${ui.admin&&x.record?btn('unavailable',x.record.unavailable?'make available':'mark unavailable',x.record.unavailable?'make available':'mark unavailable',x.record.id,'under takeMark'):''}</div>`).join('')}</div>`);
  const chosen=$('[aria-current]',modal);
  if(chosen&&chosen.offsetTop>modal.clientHeight*.7)chosen.scrollIntoView({block:'center'})
 }
@@ -400,7 +400,7 @@ document.addEventListener('click',e=>{
  if(link){if(link.classList.contains('skip')){e.preventDefault();main.focus();return}if(modal.open)modal.close();if(link.hash&&!e.metaKey&&!e.ctrlKey){e.preventDefault();if(link.hash==='#songs')navigateCollection();else visit(link.hash.slice(1))}return}
  if(!el)return;
  const cmd=el.dataset.cmd;
- if(connected&&['discard','reset','studio','edit','songStory'].includes(cmd)&&!archive.permitted(cmd))return;
+ if(connected&&['discard','reset','studio','edit','songStory','unavailable','addVersion','remove'].includes(cmd)&&!archive.permitted(cmd))return;
  if(Object.hasOwn(commands,cmd))commands[cmd](el.dataset.key,el)
 });
 document.addEventListener('input',e=>{

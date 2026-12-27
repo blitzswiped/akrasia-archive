@@ -132,7 +132,7 @@ function after(k){
 function panel(content){
  if(S.admin)return content;
  const t=document.createElement('template');t.innerHTML=content;
- for(const el of t.content.querySelectorAll('[data-cmd=edit],[data-cmd=studio]'))el.remove();
+ for(const el of t.content.querySelectorAll('[data-cmd=edit],[data-cmd=studio],[data-cmd=unavailable],[data-cmd=addVersion],[data-cmd=remove],[data-cmd=songStory]'))el.remove();
  return t.innerHTML
 }
 const activeRecord=id=>ink.selected(ink.byId(id)).record;
@@ -142,7 +142,7 @@ ink.attach({
  skin:(item,v)=>v.cover?{...item,cover:v.cover}:item,
  source:v=>mediaURL(v.record),autoplay:()=>prefs('autoplay')!==false,heard:transport.heard,
  tick:transport.tick,sync:transport.sync,before,page,after,previous:()=>previous,label,panel,
- permitted:cmd=>cmd==='studio'||((cmd==='edit'||cmd==='songStory')&&S.admin),
+ permitted:cmd=>cmd==='studio'||((cmd==='edit'||cmd==='songStory'||cmd==='unavailable'||cmd==='addVersion'||cmd==='remove')&&S.admin),
  earlyName:()=>S.eras[0]?.name,
  related(text){
   const terms=text.trim().toLowerCase().split(/\s+/);
@@ -164,13 +164,16 @@ ink.attach({
  preferences(){ink.modal.close();settings()},
  studio(){ink.modal.close();go('studio')},
  edit(id){try{requireAdmin();ink.modal.close();tools.edit(activeRecord(id).id)}catch(e){fail(e)}},
+ unavailable(id){try{requireAdmin();ink.modal.close();tools.unavailable(row(id)?id:activeRecord(id).id)}catch(e){fail(e)}},
+ addVersion(id){try{requireAdmin();ink.modal.close();tools.revision(activeRecord(id).id)}catch(e){fail(e)}},
+ remove(id){try{requireAdmin();ink.modal.close();tools.remove(activeRecord(id).id)}catch(e){fail(e)}},
  details(id){ink.modal.close();go('item/'+encodeURIComponent(activeRecord(id).id))},
  notes(id){
   const r=activeRecord(id),story=songStory(r),note=versionNote(r);
   const linked=S.rows.filter(x=>x.recording_id===r.id&&!playable(x));
   ink.panel('song story',`${story?`<p class="songStory">${esc(story)}</p>`:'<p class="copy">No song description yet.</p>'}
    <p class="micro">${esc(r.version||'this version')}</p><div class="copy">${esc(note||'No notes for this version.')}</div>
-   <div class="menu">${linked.map(x=>link('item/'+x.id,title(x))).join('')}${S.admin?ink.btn('songStory','edit song description',undefined,id)+ink.btn('edit','edit this version',undefined,id):''}</div>`)
+   <div class="menu">${linked.map(x=>link('item/'+x.id,title(x))).join('')}${S.admin?ink.btn('songStory','edit song description',undefined,id)+ink.btn('edit','edit this version',undefined,id)+ink.btn('unavailable',r.unavailable?'make available':'mark unavailable',undefined,r.id)+ink.btn('addVersion','add version',undefined,id)+ink.btn('remove','remove this version',undefined,id):''}</div>`)
  }
 });
 
@@ -188,7 +191,7 @@ async function readFile(r){
 
 function options(id){
  const r=row(id);
- dialog(title(r),`<div class="menu">${link('item/'+id,'open details')}${listenable(r)?btn('play',P.id===id&&!media.paused?'pause':'listen',id)+btn('add','add to queue',id):playable(r)?'<p class="unavailable">This recording is unavailable.</p>':''}${btn('share','copy link',id)}${r.unavailable&&S.admin?'<p class="unavailable">Marked unavailable for visitors.</p>':''}${S.admin?btn('edit','edit',id)+(r.type==='audio'?btn('songStory','song description',id)+btn('unavailable',r.unavailable?'make available':'mark unavailable',id)+btn('revision','add version',id):'')+btn('remove','remove…',id):''}</div>`)
+ dialog(title(r),`<div class="menu">${link('item/'+id,'open details')}${listenable(r)?btn('play',P.id===id&&!media.paused?'pause':'listen',id)+btn('add','add to queue',id):playable(r)?'<p class="unavailable">This recording is unavailable.</p>':''}${btn('share','copy link',id)}${r.unavailable&&S.admin?'<p class="unavailable">Marked unavailable for visitors.</p>':''}${S.admin?btn('edit','edit',id)+(r.type==='audio'?btn('songStory','song description',id)+btn('unavailable',r.unavailable?'make this version available':'mark this version unavailable',id)+btn('revision','add version',id):'')+btn('remove','remove…',id):''}</div>`)
 }
 const actions={
 

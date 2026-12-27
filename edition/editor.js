@@ -72,10 +72,9 @@ export function editSongStory(id){
 export function markSongUnavailable(id){
  const r=row(id);if(!r)throw Error('That song is no longer in the archive.');
  if(!S.cap.unavailable&&RELEASE)throw Error('Run supabase-unavailable.sql before marking songs unavailable.');
- const takes=group(r).filter(x=>x.type==='audio'&&!isLive(x));
- const next=!takes.length||!takes.every(x=>x.unavailable);
- confirmChange(next?'mark unavailable':'make available',next?'Visitors will still see “'+title(r)+'”, and the archive will not play it.':'“'+title(r)+'” can be played again.',async()=>{
-  await save('rows',takes.map(x=>({id:x.id,unavailable:next})),'update')
+ const next=!r.unavailable,name=(r.version?r.version+' of ':'')+title(r);
+ confirmChange(next?'mark unavailable':'make available',next?'Visitors will still see “'+name+'”, and the archive will not play this version.':'“'+name+'” can be played again.',async()=>{
+  await save('rows',{id:r.id,unavailable:next},'update')
  },next?'mark unavailable':'make available')
 }
 function attachProof(f,name,r,update){
@@ -129,7 +128,7 @@ export function editEra(key){
  }
 }
 export function editItem(key,type='audio',parent){
- const original=row(key)||{},r=parent?{title:parent.title,world_title:parent.world_title,world_summary:songStory(parent),project_key:parent.project_key||groupKey(parent),version:'v'+(num(group(parent)[0])+1),batch:parent.batch,mood:parent.mood,credits:parent.credits,unavailable:group(parent).some(x=>x.unavailable)}:original;
+ const original=row(key)||{},r=parent?{title:parent.title,world_title:parent.world_title,world_summary:songStory(parent),project_key:parent.project_key||groupKey(parent),version:'v'+(num(group(parent)[0])+1),batch:parent.batch,mood:parent.mood,credits:parent.credits}:original;
  const performance=type==='live';type=r.type||(performance?'audio':type);
  const text=type==='text',image=type==='image',sound=!text&&!image;
  const meta=S.meta.find(m=>m.asset_id===key)||{};
@@ -138,7 +137,7 @@ export function editItem(key,type='audio',parent){
  ${area('lyrics',`<p>One line at a time. Place the cursor on a line and mark the playhead.</p>${field('synced_lyrics','Lyrics with optional [mm:ss.xx] times',r.synced_lyrics,'area','rows="12"')}${key?btn('audition','play / pause',key,'text')+btn('markLine','stamp line',key,'text'):''}`)}
  ${area('credits and streaming',field('credits','One per line, name | role',(r.credits||[]).map(c=>c.name+' | '+(c.role||'')).join('\n'),'area')+['spotify','apple','youtube','soundcloud'].map(k=>field(k+'_url',k,r[k+'_url'],'url','pattern="https://.+"')).join(''))}
  ${S.cap.meta?area('tempo and key',field('estimated_bpm','Tempo in BPM',meta.estimated_bpm,'number','min="20" max="400" step=".001"')+field('estimated_musical_key','Key',meta.estimated_musical_key,'text','maxlength="40"')+field('estimated_time_signature','Time signature',meta.estimated_time_signature,'text','maxlength="20"')):''}
- ${area('recording details',field('world_title','Shared song name',r.world_title)+field('project_key','Group versions under this key',r.project_key)+(S.cap.unavailable||!RELEASE?`<label class="check"><input type="checkbox" name="unavailable" ${((original.id?group(original):parent?group(parent):[r]).filter(x=>x.type==='audio').length&&(original.id?group(original):parent?group(parent):[r]).filter(x=>x.type==='audio').every(x=>x.unavailable))?'checked':''}>Mark this song unavailable</label>`:''))}`;
+ ${area('recording details',field('world_title','Shared song name',r.world_title)+field('project_key','Group versions under this key',r.project_key)+(S.cap.unavailable||!RELEASE?`<label class="check"><input type="checkbox" name="unavailable" ${r.unavailable?'checked':''}>Mark this version unavailable</label>`:''))}`;
  const f=form(parent?'add a version':(key?'edit ':'new ')+(performance?'performance':({text:'note',image:'photograph',video:'film',audio:'recording'}[type]||type)),`
  ${field('title','Title',r.title,'text','required maxlength="120"')}
  ${text?field('text_content','Note',r.text_content,'area','required'):key?'':file('asset',image?'Photograph':'Recording',image?artTypes:performance?'audio/*,video/*':type+'/*',true)}
@@ -168,13 +167,7 @@ export function editItem(key,type='audio',parent){
   if(sound)await artwork(data,d,r,'cover','covers');
   await save('rows',data,key?'update':'insert');
   if(sound)await shareSongStory(data.id,d.world_summary||'');
-  if(sound){
-   if(S.cap.unavailable||!RELEASE){
-    const takes=group(row(data.id)).filter(x=>x.type==='audio'&&!isLive(x));
-    const next=!!d.unavailable;
-    if(takes.some(x=>!!x.unavailable!==next))await save('rows',takes.map(x=>({id:x.id,unavailable:next})),'update')
-   }
-  }
+  if(sound&&(S.cap.unavailable||!RELEASE)&&!!row(data.id)?.unavailable!==!!d.unavailable)await save('rows',{id:data.id,unavailable:!!d.unavailable},'update');
   try{
    if(sound&&S.cap.meta){
     const values={estimated_bpm:d.estimated_bpm?+d.estimated_bpm:null,estimated_musical_key:d.estimated_musical_key||null,estimated_time_signature:d.estimated_time_signature||null};

@@ -229,7 +229,7 @@ export async function publishStaged(){
   const bucket=change.key==='private'?'private-live-assets':'archive-assets';
   const values=[];
   for(const value of change.values){
-   const next=Object.fromEntries(Object.entries(value).filter(([k])=>!k.startsWith('_')&&k!=='unavailable'));
+   const next=Object.fromEntries(Object.entries(value).filter(([k])=>!k.startsWith('_')));
    for(const field of ['storage_path','cover_storage_path','banner_storage_path']){
     const path=next[field];
     if(!path?.startsWith('preview/'))continue;

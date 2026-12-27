@@ -172,12 +172,14 @@ dialog::backdrop{background:#000a;animation:dampen .25s ease}
 .menu{display:flex;align-items:stretch;flex-direction:column;margin:16px 0 36px}
 .menu>*{justify-content:space-between;text-align:left;min-height:63px;font-size:24px;border-top:1px solid var(--line);letter-spacing:-.03em}
 .menu>*:after{bottom:0}
-.takes button{display:grid;grid-template-columns:62px minmax(0,1fr) 58px 25px;gap:8px;width:100%;text-align:left;min-height:64px;border-top:1px solid var(--line);color:#bbb}
-.takes button[aria-current],.takes button:hover{color:#fff}
-.takes button[aria-current] span:first-child{font-weight:665}
-.takes button:hover svg{transform:translateX(4px)}
-.takes button small{justify-self:end}
-.takes button .bars{gap:2px}
+.takes .takeRow{display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line)}
+.takes .takeMark{justify-self:start;margin:0 0 14px 62px;white-space:nowrap}
+.takes button[data-cmd=revision]{display:grid;grid-template-columns:62px minmax(0,1fr) 58px 25px;gap:8px;width:100%;text-align:left;min-height:64px;border-top:0;color:#bbb}
+.takes button[data-cmd=revision][aria-current],.takes button[data-cmd=revision]:hover{color:#fff}
+.takes button[data-cmd=revision][aria-current] span:first-child{font-weight:665}
+.takes button[data-cmd=revision]:hover svg{transform:translateX(4px)}
+.takes button[data-cmd=revision] small{justify-self:end}
+.takes button[data-cmd=revision] .bars{gap:2px}
 .identity,.editorHero{gap:20px}
 .identity .cover,.editorHero .cover{width:105px}
 dl{display:grid;grid-template-columns:30% 1fr;gap:15px;margin:34px 0}
@@ -309,8 +311,9 @@ summary{cursor:pointer;font-size:19px;min-height:46px;padding:7px 0}
  .panelTop{padding:20px 0}
  .panelBody h3{font-size:26px}
  .saveBar{bottom:calc(-1 * max(32px,var(--safe)))}
- .takes button{grid-template-columns:45px 1fr 48px 24px}
- .takes button span:nth-child(2){font-size:15px}
+ .takes .takeMark{margin-left:45px}
+ .takes button[data-cmd=revision]{grid-template-columns:45px 1fr 48px 24px}
+ .takes button[data-cmd=revision] span:nth-child(2){font-size:15px}
  .editorHero .cover{width:88px}
 }
 @media(max-width:360px){
@@ -321,7 +324,7 @@ summary{cursor:pointer;font-size:19px;min-height:46px;padding:7px 0}
  .secondary{gap:19px}
  .controls .transport>div{gap:4vw}
  .controls .start{width:54px;height:54px}
- .takes button{gap:4px}
+ .takes button[data-cmd=revision]{gap:4px}
 }
 @media(max-width:680px) and (max-height:725px) and (min-height:521px),(max-width:560px) and (max-height:520px){
  #field,[data-scene=playing] #field{--y:26svh;--zoom:.8}
