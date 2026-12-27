@@ -1,5 +1,6 @@
 import {S,save,upload,mediaURL,RELEASE,row,groupKey,title,group,num,requireAdmin,songStory,isLive} from './store.js';
-import {$,$$,esc,btn,ib,option,dialog,toast,close,refresh,fail,go,blank,color} from './ui.js';
+import {$,$$,esc,btn,ib,option,dialog,toast,close,refresh,fail,go,blank,color,art} from './ui.js';
+import {title as songTitle} from './store.js';
 import {media,P,start,stop} from './player.js';
 import {bannerStyle} from './exhibition.js';
 export const field=(name,label,value='',type='text',props='')=>`<label>${esc(label)}${type==='area'?`<textarea rows="5" name="${name}" ${props}>${esc(value)}</textarea>`:`<input type="${type}" name="${name}" value="${esc(value)}" ${props}>`}</label>`;
@@ -65,7 +66,7 @@ export async function shareSongStory(id,summary){
 }
 export function editSongStory(id){
  const r=row(id);if(!r)throw Error('That song is no longer in the archive.');
- form('song description',field('world_summary','Song description',songStory(r)||r.world_summary||'','area','maxlength="4000"')+'<p>This description belongs to the song. Each version keeps its own notes.</p>',async d=>{
+ form('song description',field('world_summary','Song description',songStory(r)||r.world_summary||'','area','maxlength="4000"')+'<p>This description belongs to the song. Each version keeps its own notes. Use *italic*, **bold**, and [[song or era name]] for a link.</p>',async d=>{
   await shareSongStory(r.id,d.world_summary)
  },'save description')
 }
@@ -96,11 +97,11 @@ export function editEra(key){
  const style=()=>pick('mode','Placement',['strip','background'],s.mode)+pick('fit','Fit',['cover','contain'],s.fit)+
  [['x','Horizontal position',0,100,50],['y','Vertical position',0,100,50],['height','Height',160,800,380],['opacity','Opacity',.05,1,1],['fade','Fade',0,1,0],['blur','Blur',0,20,0]].map(([k,l,min,max,f])=>field(k,l,s[k]??f,'range',`min="${min}" max="${max}" step="${max===1?.01:1}"`)).join('');
  const f=form(key?'edit era':'new era',`
- ${field('name','Era name',e.name,'text','required maxlength="120"')}${field('description','Story',e.description,'area')}
+ ${field('name','Era name',e.name,'text','required maxlength="120"')}${field('description','Story',e.description,'area')}<p class="hint">Use *italic*, **bold**, and [[song or era name]] for a link.</p>
  <div class="pair">${field('start_date','From',e.start_date,'date')}${field('end_date','Until',e.end_date,'date')}</div>
  ${cap.notes?field('notes','Exhibition notes',e.notes,'area'):''}
- ${cap.banner?area('banner',`<div class="bannerProof"><img id="bannerPreview" alt=""></div>${artInput('banner','Banner or animated GIF',e)}<div class="pair">${style()}</div>`):'<p class="warning">Banner settings are unavailable on this database. Other fields can still be saved.</p>'}
- ${area('cover and color',`<img id="coverPreview" class="proofArt" alt="">${artInput('cover','Cover',e)}${field('accent_color','Accent',color(e.accent_color),'color')}`)}
+ ${cap.banner?area('banner',`<div class="bannerProof"><img id="bannerPreview" alt=""></div>${artInput('banner','Banner or animated GIF',e)}${key?btn('chooseCover','choose banner from the library','era:'+key+':banner','text'):''}<div class="pair">${style()}</div>`):'<p class="warning">Banner settings are unavailable on this database. Other fields can still be saved.</p>'}
+ ${area('cover and color',`<img id="coverPreview" class="proofArt" alt="">${artInput('cover','Cover',e)}${key?btn('chooseCover','choose cover from the library','era:'+key+':cover','text'):''}${field('accent_color','Accent',color(e.accent_color),'color')}`)}
  ${field('display_order','Position',e.display_order??S.eras.length,'number','required')}${cap.parent?pick('parent_era_id','Part of',[['','Standalone'],...eraChoices().filter(([v])=>v!==key)],e.parent_era_id):''}
  ${pick('visibility','Visibility',['private','public'],e.visibility||'private')}
  <p>Hiding an era leaves independently public recordings visible.</p>`,async d=>{
@@ -113,6 +114,7 @@ export function editEra(key){
    while(parent){if(seen.has(parent))throw Error('An era cannot contain itself.');seen.add(parent);parent=S.eras.find(a=>a.id===parent)?.parent_era_id}
   }
   if(cap.notes)data.notes=d.notes;
+  if(cap.phases||!RELEASE)data.phases=Array.isArray(e.phases)?e.phases:[];
   if(cap.banner){data.banner_style=readStyle();await artwork(data,d,e,'banner','era-banners')}
   await artwork(data,d,e,'cover','era-covers');
   await save('eras',data,key?'update':'insert');return 'era/'+data.id
@@ -133,7 +135,7 @@ export function editItem(key,type='audio',parent){
  const text=type==='text',image=type==='image',sound=!text&&!image;
  const meta=S.meta.find(m=>m.asset_id===key)||{};
  const soundFields=`<div class="pair">${field('version','Version',r.version||'v1','text','required')}${field('mood','Mood',r.mood||(performance?'live':'raw'))}</div>
- ${area('artwork',`<img class="proofArt" id="coverPreview" alt="">${artInput('cover','Artwork',r)}`)}
+ ${area('artwork',`<img class="proofArt" id="coverPreview" alt="">${artInput('cover','Artwork',r)}${key?btn('chooseCover','choose from the library','row:'+key+':editor','text'):''}${key&&(r._eras||[]).some(era=>era.cover_storage_path||era.cover_url)?btn('useEraCover','use the era cover',key,'text'):''}`)}
  ${area('lyrics',`<p>One line at a time. Place the cursor on a line and mark the playhead.</p>${field('synced_lyrics','Lyrics with optional [mm:ss.xx] times',r.synced_lyrics,'area','rows="12"')}${key?btn('audition','play / pause',key,'text')+btn('markLine','stamp line',key,'text'):''}`)}
  ${area('credits and streaming',field('credits','One per line, name | role',(r.credits||[]).map(c=>c.name+' | '+(c.role||'')).join('\n'),'area')+['spotify','apple','youtube','soundcloud'].map(k=>field(k+'_url',k,r[k+'_url'],'url','pattern="https://.+"')).join(''))}
  ${S.cap.meta?area('tempo and key',field('estimated_bpm','Tempo in BPM',meta.estimated_bpm,'number','min="20" max="400" step=".001"')+field('estimated_musical_key','Key',meta.estimated_musical_key,'text','maxlength="40"')+field('estimated_time_signature','Time signature',meta.estimated_time_signature,'text','maxlength="20"')):''}
@@ -142,8 +144,8 @@ export function editItem(key,type='audio',parent){
  ${field('title','Title',r.title,'text','required maxlength="120"')}
  ${text?field('text_content','Note',r.text_content,'area','required'):key?'':file('asset',image?'Photograph':'Recording',image?artTypes:performance?'audio/*,video/*':type+'/*',true)}
  <div class="pair">${field('asset_date','Date',r.asset_date,'date')}${field('asset_time','Time',r.asset_time,'time','step="1"')}</div>
- ${field('notes',image?'Caption':sound?'Version notes':'Context',r.notes,'area')}
- ${sound?field('world_summary','Song description',songStory(r)||r.world_summary||'','area','maxlength="4000"')+'<p>This description belongs to the song. Each version keeps its own notes.</p>':''}
+ ${field('notes',image?'Caption':sound?'Version notes':'Context',r.notes,'area')}<p class="hint">Use *italic*, **bold**, and [[song or era name]] for a link.</p>
+ ${sound?field('world_summary','Song description',songStory(r)||r.world_summary||'','area','maxlength="4000"')+'<p>This description belongs to the song. Each version keeps its own notes. Use *italic*, **bold**, and [[song or era name]] for a link.</p>':''}
  ${sound?soundFields:capRecording(r)}
  ${area('organization',field('batch','Folder',r.batch||(performance?'live':'__root__'),'text','required list="folders"')+`<datalist id="folders">${[...new Set([...S.folders.map(x=>x.path),...S.rows.map(x=>x.batch)])].map(x=>option(x,x)).join('')}</datalist>`+field('sort_order','Archive position',r.sort_order||0,'number')+pick('asset_role','Role',['version','visual','note','artifact'],r.asset_role||(text?'note':image?'visual':'version')))}
  ${S.cap.tags&&S.cap.joins&&S.tags.length?area('tags',S.tags.map(t=>`<label class="check"><input type="checkbox" name="tag" value="${esc(t.id)}" ${r._tags?.includes(t.name)?'checked':''}>${esc(t.name)}</label>`).join('')):''}
@@ -199,6 +201,101 @@ export function markLine(key){
  const tag='['+Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')+'] ';
  x.value=x.value.slice(0,a)+tag+x.value.slice(a).replace(/^\[[\d:.]+\]\s*/,'');
  let pos=x.value.indexOf('\n',a)+1||x.value.length;x.focus();x.setSelectionRange(pos,pos)
+}
+let coverPick=null;
+function coverChoices(){
+ const out=[],seen=new Set();
+ for(const era of S.eras){
+  if(era.cover_storage_path||era.cover_url)out.push({key:'era:'+era.id,label:era.name,record:era,kind:'cover'});
+  if(era.banner_storage_path||era.banner_url)out.push({key:'banner:'+era.id,label:era.name+' banner',record:era,kind:'banner'});
+ }
+ for(const item of S.rows){
+  const path=item.cover_storage_path||item.cover_url;
+  if(!path||seen.has(path))continue;
+  seen.add(path);
+  out.push({key:'row:'+item.id,label:songTitle(item)+(item.version?' '+item.version:''),record:item,kind:'cover'});
+ }
+ return out
+}
+export function chooseCover(spec){
+ requireAdmin();
+ if(typeof spec==='string'){
+  const parts=spec.split(':');
+  spec=parts[0]==='era'?{kind:'era',id:parts[1],field:parts[2]||'cover',from:parts[3]||''}:{kind:'rows',id:parts[1],ids:[parts[1]],from:parts[2]||''};
+ }
+ coverPick=spec;
+ const choices=coverChoices();
+ dialog('choose a cover',`<label>Find a cover<input type="search" id="coverFind" placeholder="Song or era"></label><div class="coverLibrary">${choices.map(choice=>`<button type="button" class="coverChoice" data-do="pickCover" data-id="${esc(choice.key)}">${art(choice.record,choice.kind)}<span>${esc(choice.label)}</span></button>`).join('')||'<p>No covers are in the library yet.</p>'}</div>`);
+ const find=$('#coverFind');
+ find.oninput=()=>{const q=find.value.trim().toLowerCase();for(const button of $$('.coverChoice'))button.hidden=q&&!button.textContent.toLowerCase().includes(q)};
+}
+export async function pickCover(key){
+ requireAdmin();
+ const choice=coverChoices().find(item=>item.key===key);
+ if(!choice||!coverPick)throw Error('That cover is no longer in the library.');
+ const path=choice.record[choice.kind+'_storage_path']||'',url=choice.record[choice.kind+'_url']||'';
+ if(coverPick.kind==='era'){
+  const era=S.eras.find(item=>item.id===coverPick.id);if(!era)throw Error('That era is no longer in the archive.');
+  const field=coverPick.field==='banner'?'banner':'cover';
+  await save('eras',{id:era.id,[field+'_storage_path']:path,[field+'_url']:url},'update');
+ }else{
+  const ids=coverPick.ids||[coverPick.id];
+  await save('rows',ids.map(id=>({id,cover_storage_path:path,cover_url:url})),'update');
+ }
+ const again=coverPick;coverPick=null;close();refresh();toast(RELEASE?'Cover saved':'Cover saved to this browser preview');
+ if(again.kind==='era'&&again.from!=='page')editEra(again.id);
+ else if(again.from==='editor')editItem(again.id)
+}
+function chosenVersions(){
+ return $$('input[name=eraPick]:checked').map(input=>input.value)
+}
+export function setEraCovers(eraId){
+ requireAdmin();
+ const ids=chosenVersions();
+ if(!ids.length)throw Error('Select the versions that should take this cover.');
+ chooseCover({kind:'rows',ids,eraId})
+}
+export async function useEraCover(id){
+ requireAdmin();
+ const era=S.eras.find(item=>item.id===id);
+ const source=era||row(id)?._eras?.find(item=>item.cover_storage_path||item.cover_url);
+ if(!source||!(source.cover_storage_path||source.cover_url))throw Error('This era has no cover yet.');
+ const ids=era?chosenVersions():[id];
+ if(era&&!ids.length)throw Error('Select the versions that should use the era cover.');
+ await save('rows',ids.map(version=>({id:version,cover_storage_path:source.cover_storage_path||'',cover_url:source.cover_url||''})),'update');
+ close();refresh();toast(RELEASE?'Cover saved':'Cover saved to this browser preview')
+}
+export async function fillEraCovers(eraId){
+ requireAdmin();
+ const era=S.eras.find(item=>item.id===eraId);
+ if(!era||!(era.cover_storage_path||era.cover_url))throw Error('This era has no cover yet.');
+ const updates=S.rows.filter(item=>item._eras.some(link=>link.id===eraId)&&!item.cover_url&&!item.cover_storage_path).map(item=>({id:item.id,cover_storage_path:era.cover_storage_path||'',cover_url:era.cover_url||''}));
+ if(!updates.length)throw Error('Every version in this era already has a cover.');
+ await save('rows',updates,'update');
+ refresh();toast(updates.length+' versions now use the era cover')
+}
+export function editPhase(spec,phaseId=''){
+ const [eraId,fromSpec]=String(spec||'').split('/');
+ phaseId=phaseId||fromSpec||'';
+ const era=S.eras.find(item=>item.id===eraId);if(!era)throw Error('That era is no longer in the archive.');
+ if(!S.cap.phases&&RELEASE)throw Error('Run supabase-era-phases.sql before adding phases.');
+ const phases=Array.isArray(era.phases)?era.phases:[],phase=phases.find(item=>item.id===phaseId)||{};
+ form(phaseId?'edit phase':'new phase',`${field('title','Phase',phase.title,'text','required maxlength="80"')}${field('start_date','Starts',phase.start_date||era.start_date||'','date','required')}${field('body','What happened',phase.body,'area')}<p class="hint">Versions dated on or after this day, until the next phase, sit under this divider.</p>`,async d=>{
+  const next={id:phaseId||crypto.randomUUID(),title:d.title.trim(),start_date:d.start_date,body:d.body};
+  const list=[...phases.filter(item=>item.id!==phaseId),next].sort((a,b)=>String(a.start_date).localeCompare(String(b.start_date)));
+  await save('eras',{id:era.id,phases:list},'update');
+  return 'era/'+era.id
+ },'save phase')
+}
+export function removePhase(spec){
+ const [eraId,phaseId]=String(spec||'').split('/');
+ const era=S.eras.find(item=>item.id===eraId);if(!era)throw Error('That era is no longer in the archive.');
+ const phase=(Array.isArray(era.phases)?era.phases:[]).find(item=>item.id===phaseId);
+ confirmChange('remove phase','Remove “'+(phase?.title||'this phase')+'”? The songs stay in the era.',async()=>{
+  const phases=(Array.isArray(era.phases)?era.phases:[]).filter(item=>item.id!==phaseId);
+  await save('eras',{id:era.id,phases},'update');
+  return 'era/'+era.id
+ },'remove phase')
 }
 export function remove(key,kind='rows'){
  const r=kind==='rows'?row(key):S[kind].find(x=>x.id===key);

@@ -1,7 +1,7 @@
 import {S,db,checked,save,resetPreview,stagedPreview,publishStaged,requireAdmin,load,upload,RELEASE,row,title,isLive,group} from './store.js';
 import {$,$$,esc,btn,ib,icon,dialog,link,close,refresh,toast,go,blank,playable,option,head,tracks} from './ui.js';
 import {P,start,stop,media,commands} from './player.js';
-import {editEra,editItem,proof,confirmChange,remove,markLine,addLinks,eraChoices,form,field,pick,slug,editSongStory,markSongUnavailable} from './editor.js';
+import {editEra,editItem,proof,confirmChange,remove,markLine,addLinks,eraChoices,form,field,pick,slug,editSongStory,markSongUnavailable,chooseCover,pickCover,editPhase,removePhase,setEraCovers,useEraCover,fillEraCovers} from './editor.js';
 import {hostSet} from './live.js';
 import {importer,prepareImport,importTools} from './import.js';
 const sections={library:'collection',eras:'eras',shows:'live',test:'test version',import:'import',review:'review',settings:'settings'};
@@ -240,6 +240,7 @@ function review(key){
 }
 export const tools={
  ...importTools,tags,tag,proof,markLine,edit:id=>editItem(id),create:type=>editItem('',type),revision:id=>editItem('','audio',row(id)),newEra:()=>editEra(''),editEra,addEraSongs,songStory:id=>editSongStory(id),unavailable:id=>markSongUnavailable(id),
+ chooseCover,pickCover,editPhase,removePhase,setEraCovers,useEraCover,fillEraCovers,
  newEntry(){dialog('create',`<div class="menu">${[['audio','recording'],['text','note'],['image','photograph'],['live','performance'],['video','film']].map(([t,label])=>action('create',label,t)).join('')}${action('newEra','era')}${link('studio/import','BandLab import')}</div>`)},
  remove:id=>remove(id),removeEra:id=>remove(id,'eras'),removePrivate:id=>remove(id,'private'),
  discard:()=>confirmChange('discard preview','Remove staged changes from this browser? Shared archive records stay intact.',async()=>{stop();await resetPreview();return 'studio'},'discard'),

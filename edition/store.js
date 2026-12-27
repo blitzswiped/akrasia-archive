@@ -73,9 +73,9 @@ export async function load(){
  if(epoch!==generation)return;
  S.room=room.data||{};
  if(admin){
-  const probes=await Promise.all(['banner_style,banner_url,banner_storage_path','parent_era_id','notes','recording_id','unavailable'].map((c,i)=>db.from(i===3||i===4?'archive_assets':'archive_eras').select(c).limit(0)));
+  const probes=await Promise.all(['banner_style,banner_url,banner_storage_path','parent_era_id','notes','recording_id','unavailable','phases'].map((c,i)=>db.from(i===3||i===4?'archive_assets':'archive_eras').select(c).limit(0)));
   if(epoch!==generation)return;
-  ['banner','parent','notes','attachment','unavailable'].forEach((k,i)=>S.cap[k]=!probes[i].error);
+  ['banner','parent','notes','attachment','unavailable','phases'].forEach((k,i)=>S.cap[k]=!probes[i].error);
   if(!RELEASE){
    const changes=await local('get',S.user);
    if(epoch!==generation)return;

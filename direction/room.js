@@ -1,5 +1,6 @@
 const $=(q,p=document)=>p.querySelector(q), $$=(q,p=document)=>Array.from(p.querySelectorAll(q));
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mark=s=>esc(s).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>').replace(/\[\[([^\]\n]+)\]\]/g,'$1').replace(/\n/g,'<br>');
 const pad=n=>String(n).padStart(2,'0');
 const lengthLabel=n=>n?clock(n):'–';
 const clock=n=>Math.floor((n||0)/60)+':'+pad(Math.floor((n||0)%60));
@@ -101,7 +102,7 @@ function playing(){
  const v=player.v;
  const canEdit=!connected||ui.admin;
  const story=proof(item).story||'',note=proof(item).note||proof(item).context||'';
- const storyBody=(story?`<span class="songStory">${esc(story)}</span>`:'')+(note&&note!==story?`<span class="takeStory"><span class="micro">${esc(takeName(v))} note</span>${esc(note)}</span>`:'');
+ const storyBody=(story?`<span class="songStory">${mark(story)}</span>`:'')+(note&&note!==story?`<span class="takeStory"><span class="micro">${esc(takeName(v))} note</span>${mark(note)}</span>`:'');
  return `<section class="listening"><div class="playerTop">${btn('min','minimize',glyph('down',23)+' minimize','','under')}${artSwitch(item)}${canEdit?ib('edit','edit this recording','edit',item.id,18):''}</div>
  ${sleeve(item)}<div class="controls">
  <div class="kicker">${dots}${micro('angel   /   '+when(v.date))}</div>

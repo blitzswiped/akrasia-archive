@@ -1,5 +1,5 @@
 import {S,db,connect,load,row,title,isLive,groupKey,requireAdmin,checked,RELEASE,songStory,versionNote,reindex,group} from './store.js';
-import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable,listenable} from './ui.js';
+import {$,$$,esc,icon,ib,btn,link,dialog,close,fail,prefs,go,refresh,blank,hydrate,toast,playable,listenable,rich} from './ui.js';
 
 import * as ink from './engine.js';
 import * as transport from './player.js';
@@ -77,7 +77,7 @@ function program(active,performances){
  const r=active||performances[0];
  if(!r)return `<div class="setList">${link('timeline','explore the timeline ↗','text')}</div>`;
  return `<div class="setList">${ink.micro((active?'on air':'latest performance')+'  /  '+dateOf(r))}
-  <h2>${esc(title(r))}</h2>${r.notes?`<p>${esc(r.notes.slice(0,185))}</p>`:''}
+  <h2>${esc(title(r))}</h2>${r.notes?`<p>${rich(r.notes.slice(0,185),false)}</p>`:''}
   <div class="actions">${active?'':btn('play','play performance',r.id,'primary',icon('play',16)+' play performance')}${link('item/'+r.id,'view recording ↗','text')}</div>
  </div>`
 }
@@ -171,8 +171,8 @@ ink.attach({
  notes(id){
   const r=activeRecord(id),story=songStory(r),note=versionNote(r);
   const linked=S.rows.filter(x=>x.recording_id===r.id&&!playable(x));
-  ink.panel('song story',`${story?`<p class="songStory">${esc(story)}</p>`:'<p class="copy">No song description yet.</p>'}
-   <p class="micro">${esc(r.version||'this version')}</p><div class="copy">${esc(note||'No notes for this version.')}</div>
+  ink.panel('song story',`${story?`<div class="songStory">${rich(story)}</div>`:'<p class="copy">No song description yet.</p>'}
+   <p class="micro">${esc(r.version||'this version')}</p><div class="copy">${rich(note||'No notes for this version.')}</div>
    <div class="menu">${linked.map(x=>link('item/'+x.id,title(x))).join('')}${S.admin?ink.btn('songStory','edit song description',undefined,id)+ink.btn('edit','edit this version',undefined,id)+ink.btn('unavailable',r.unavailable?'make available':'mark unavailable',undefined,r.id)+ink.btn('addVersion','add version',undefined,id)+ink.btn('remove','remove this version',undefined,id):''}</div>`)
  }
 });

@@ -247,7 +247,7 @@ begin
   new.source_metadata := '{}'::jsonb;
   new.source_synced_at := null;
   new.mood_color := coalesce(nullif(new.mood_color,''),'#ffffff');
-  new.world_summary := left(regexp_replace(coalesce(new.world_summary,''), '[[:cntrl:]]', '', 'g'), 4000);
+  new.world_summary := left(regexp_replace(coalesce(new.world_summary,''), E'[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F]', '', 'g'), 4000);
   new.notes := left(coalesce(new.notes,''), 12000);
   new.synced_lyrics := left(coalesce(new.synced_lyrics,''), 40000);
   if char_length(new.title) not between 1 and 120

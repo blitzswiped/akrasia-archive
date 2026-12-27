@@ -120,11 +120,67 @@ body[data-scene=era].hasInk #field,body[data-scene=live].hasInk #field{opacity:.
 .archivePage .versionNotes{display:grid;gap:0;margin:8px 0 36px}
 .archivePage .versionNote{padding:18px 0;border-top:1px solid var(--line)}
 .archivePage .versionNote .spread{align-items:center;gap:14px}
-.archivePage .versionNote a{display:flex;flex-direction:column;gap:4px;margin-right:auto}
+.archivePage .versionNote .spread a{display:flex;flex-direction:column;gap:4px;margin-right:auto}
 .archivePage .versionNote strong{font-size:22px;letter-spacing:-.04em}
 .archivePage .versionNote p{margin:10px 0 0;max-width:62ch;color:#ddd;white-space:pre-wrap}
 .archivePage .versionNote.current strong{color:white}
 .archivePage .songStory{color:#eee}
+.archivePage .rich,.archivePage .songStory,.archivePage .prose,.panelBody .copy,.panelBody .songStory{white-space:normal}
+.archivePage .rich em,.archivePage .songStory em,.archivePage .prose em,.archivePage .eraTake em,.archivePage .record p em,.archivePage .versionNote p em,.archivePage .caption em,.archivePage .notebook em,.panelBody em,.storyOpen em,#modal em{font-style:italic;font-synthesis:style}
+.archivePage .versionNote p a,.archivePage .record p a{display:inline;text-decoration:underline;text-underline-offset:.16em}
+.archivePage .rich strong,.archivePage .prose strong,.panelBody strong,.storyOpen strong{font-weight:650}
+.archivePage .rich a,.archivePage .prose a,.panelBody a{text-decoration:underline;text-underline-offset:.16em}
+.archivePage .prose{white-space:normal}
+#modal .coverLibrary{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px;margin-top:16px}
+#modal .coverChoice{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;color:white;min-width:0}
+#modal .coverChoice .art{aspect-ratio:1;width:100%}
+#modal .coverChoice span{font-size:13px;line-height:1.3;color:#ddd}
+#modal .coverChoice[hidden]{display:none}
+.archivePage .eraStory{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:6vw;margin:6vh 0 4vh;align-items:end}
+.archivePage .eraStory .rich{font-size:clamp(20px,2vw,32px);line-height:1.35;letter-spacing:-.03em;max-width:28ch}
+.archivePage .eraStory small{display:block;margin-top:14px}
+.archivePage .eraTools{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:end;margin:10px 0 28px;padding-top:18px;border-top:1px solid var(--line)}
+.archivePage .eraTools p{color:#bcbcbc;max-width:36ch}
+.archivePage .eraPhase{margin:8vh 0 2vh;padding-top:4vh;border-top:1px solid var(--line)}
+.archivePage .eraPhase h2{font-size:clamp(42px,7vw,110px);letter-spacing:-.07em;line-height:.92;margin:.12em 0 .28em}
+.archivePage .eraPhase .rich{max-width:42ch;font-size:clamp(18px,1.7vw,26px);line-height:1.4;color:#ddd}
+.archivePage .eraPhase .actions{margin-top:16px;display:flex;gap:16px}
+.archivePage .eraWork{display:grid;grid-template-columns:minmax(140px,28%) minmax(0,1fr);gap:4vw;padding:5vh 0;border-top:1px solid var(--line);align-items:start}
+.archivePage .eraPlate{display:block}
+.archivePage .eraWork .art{aspect-ratio:1;width:100%}
+.archivePage .eraWork h3{font-size:clamp(36px,5.4vw,84px);letter-spacing:-.065em;line-height:.92;margin:.08em 0 .4em}
+.archivePage .eraTake{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 0;border-top:1px solid #ffffff18}
+.archivePage .eraTake a{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0}
+.archivePage .eraTake strong{font-size:20px;letter-spacing:-.03em}
+.archivePage .eraTake p{flex-basis:100%;margin:0;max-width:62ch;color:#d5d5d5;font-size:16px;line-height:1.45}
+.archivePage .eraPick{display:flex;align-items:center}
+.archivePage .eraPick input{width:20px;height:20px;margin:0;accent-color:white}
+.archivePage .passagePage .pageHead p{max-width:28ch}
+.archivePage .passage{display:grid;grid-template-columns:88px minmax(0,1fr);gap:4vw;align-items:start;margin:2vh 0 8vh}
+.archivePage .passage aside{position:sticky;top:18px;display:flex;flex-direction:column;gap:8px}
+.archivePage .passage section{margin:0 0 12vh}
+.archivePage .passage section>h2{font-size:clamp(72px,14vw,180px);letter-spacing:-.08em;line-height:.82;color:white;margin:0 0 6vh}
+.archivePage .passageEra,.archivePage .passageSong{display:grid;grid-template-columns:minmax(140px,28%) minmax(0,auto) auto;justify-content:start;gap:2vw 3vw;align-items:end;padding:4vh 0;border-top:1px solid var(--line)}
+.archivePage .passageEra,.archivePage .passageSong a{justify-content:flex-start;align-items:flex-end;min-width:0;color:inherit}
+.archivePage .passageSong a:nth-of-type(2),.archivePage .passageEra span{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.archivePage .passageSong a:first-of-type{display:block}
+.archivePage .passageEra .art,.archivePage .passageSong .art{aspect-ratio:1;width:100%}
+.archivePage .passageEra strong,.archivePage .passageSong strong{display:block;font-size:clamp(32px,5vw,76px);letter-spacing:-.06em;line-height:.94;font-weight:560;overflow-wrap:anywhere}
+.archivePage .passageEra small,.archivePage .passageSong small{display:block;margin-bottom:10px;white-space:nowrap}
+.archivePage .passageLater{margin:0;padding:10px 0 10px 37%;color:#cfcfcf}
+.archivePage .passageLater a:hover{text-decoration:underline;text-underline-offset:.14em}
+.archivePage .quiet{color:#aaa}
+@media(max-width:680px){
+ .archivePage .eraStory,.archivePage .eraWork,.archivePage .passage,.archivePage .passageEra,.archivePage .passageSong{grid-template-columns:minmax(0,1fr)}
+ .archivePage .passageSong,.archivePage .passageEra{justify-items:start}
+ .archivePage .passageSong .art,.archivePage .passageEra .art{max-width:240px;width:min(240px,68vw)}
+ .archivePage .passageSong a:first-of-type{width:min(240px,68vw)}
+ .archivePage .eraStory{gap:22px}
+ .archivePage .passage aside{position:static;flex-direction:row;flex-wrap:wrap;margin-bottom:28px}
+ .archivePage .passageLater{padding-left:0}
+ .archivePage .eraWork{gap:18px}
+ .archivePage .eraWork .art{max-width:220px}
+}
 @media(max-width:680px){
  .archivePage .chapters>a{grid-template-columns:22% minmax(0,1fr) auto}
  .archivePage .chapters h2{font-size:clamp(23px,7vw,38px)}

@@ -44,6 +44,27 @@ const observer=new IntersectionObserver(entries=>entries.forEach(({target:img,is
 export function hydrate(){
  observer.disconnect();$$('img[data-art]:not([src])').forEach(img=>observer.observe(img))
 }
+const findLink=name=>{
+ const q=String(name||'').trim().toLowerCase();
+ if(!q)return null;
+ const era=S.eras.find(e=>e.name.toLowerCase()===q);
+ if(era)return ['#era/'+era.id,era.name];
+ const version=q.match(/^(.*)\s+(v?\d+)$/);
+ const takes=version?S.rows.filter(r=>(title(r).toLowerCase()===version[1].trim()||(r.title||'').toLowerCase()===version[1].trim())&&String(r.version||'').toLowerCase().replace(/^v/,'')===version[2].replace(/^v/,'')):[];
+ const take=takes[0]||S.rows.find(r=>(r.title||'').toLowerCase()===q||title(r).toLowerCase()===q);
+ return take?['#item/'+take.id,title(take)+(takes[0]&&take.version?' '+take.version:'')]:null
+};
+export function rich(text,links=true){
+ let html=esc(text||'');
+ html=html.replace(/\[\[([^\]\n]+)\]\]/g,(all,name)=>{
+  const hit=findLink(name);
+  if(!hit)return all;
+  return links?`<a href="${hit[0]}">${esc(hit[1])}</a>`:esc(hit[1])
+ });
+ html=html.replace(/\[([^\]\n]+)\]\((#[\w/-]+|https:\/\/[^)\s]+)\)/g,(all,label,href)=>links?`<a href="${href}">${label}</a>`:label);
+ html=html.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>');
+ return html.replace(/\n/g,'<br>')
+}
 export const playable=r=>['audio','video'].includes(r?.type);
 export const listenable=r=>playable(r)&&(!r.unavailable||S.admin);
 export const play=(r,cls='')=>listenable(r)?btn('play','Play '+title(r),r.id,'ib play '+cls,icon('play',16)):playable(r)?`<small class="unavailable">unavailable</small>`:'';
