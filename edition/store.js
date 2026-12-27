@@ -10,13 +10,18 @@ async function recentChanges(){
  return checked(await db.from('archive_changelog').select('*').order('happened_at',{ascending:false}).limit(200))
 }
 export async function all(table,order){
- const out=[];
- for(let i=0;;i+=500){
+ const size=500,out=[];
+ const page=i=>{
   let q=db.from(table).select('*');
   for(const col of order.split(','))q=q.order(col);
-  const chunk=checked(await q.range(i,i+499));
-  out.push(...chunk);
-  if(chunk.length<500)return out;
+  return q.range(i,i+size-1);
+ };
+ for(let i=0;;i+=size*4){
+  const chunks=await Promise.all([0,1,2,3].map(async n=>checked(await page(i+n*size))));
+  for(const chunk of chunks){
+   out.push(...chunk);
+   if(chunk.length<size)return out;
+  }
  }
 }
 let generation=0,unsub;

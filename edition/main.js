@@ -8,7 +8,7 @@ const main=$('#main'),modal=$('#modal');
 const path=()=>location.hash.slice(1).split('/').map(x=>{try{return decodeURIComponent(x)}catch{return ''}});
 const links=[['songs','songs'],['eras','eras'],['timeline','timeline'],['live','live'],['notes','notes'],['gallery','photos']];
 const initial=new URLSearchParams(location.search);
-let previous='',savedSearch=[],loading=false;
+let previous='',savedSearch=[],loading=false,again=false;
 function mast(section){
  $('#mast').innerHTML=`<a class="brand" href="#home"><img alt="" src="mark.svg">akrasia / archive</a><nav aria-label="Archive">${links.map(([h,t])=>`<a href="#${h}" ${h===section?'aria-current="page"':''}>${t}</a>`).join('')}</nav><div class="tools">${S.admin?link('studio','studio','text'):''}${ib('search','Search')}${ib('menu','Menu')}</div>`;
  $('#screen').innerHTML=`<footer><small>akrasia / archive</small>${link('history','history')}${link('updates','archive log')}${btn('settings','settings')}${link('studio',S.admin?'studio':'sign in')}</footer>`
@@ -131,14 +131,18 @@ window.addEventListener('hashchange',()=>draw(true));
 window.addEventListener('redraw',()=>draw());
 window.addEventListener('identityclear',()=>{close();stop();leave();main.innerHTML='<div class="wait">checking access…</div>';mast('')});
 async function boot(){
- if(loading)return;loading=true;
+ if(loading){again=true;return}
+ loading=true;
  try{
   if(db)await load();else await connect(boot);
   if(!location.hash&&initial.has('admin'))history.replaceState(null,'','#studio');
-  draw()
+  if(S.ready)draw();else again=true
  }catch(e){
   main.innerHTML=blank('Could not open the archive. '+e.message,btn('retry','try again','','primary'))
- }finally{loading=false}
+ }finally{
+  loading=false;
+  if(again){again=false;boot()}
+ }
 }
 document.documentElement.classList.toggle('still',!!prefs('still'));
 window.addEventListener('load',boot,{once:true});
