@@ -72,7 +72,7 @@ function era(e){
   });
   if(phase.id&&!mine.length&&!phase.body)return '';
   const songs=eraWork(mine);
-  if(!phase.id)return songs?`<section class="eraPhase earlier"><header><small>before the first phase</small></header><div class="eraWorks">${songs}</div></section>`:'';
+  if(!phase.id)return songs?(phases.length?`<section class="eraPhase earlier"><header><small>before the first phase</small></header><div class="eraWorks">${songs}</div></section>`:`<div class="eraWorks">${songs}</div>`):'';
   return `<section class="eraPhase"><header><small>phase ${pad(i)}${phase.start_date?' / '+date(phase.start_date):''}</small><h2>${esc(phase.title)}</h2>${phase.body?`<div class="rich">${rich(phase.body)}</div>`:''}${S.admin?`<div class="actions">${btn('editPhase','Edit '+phase.title,e.id+'/'+phase.id,'text','edit phase')}${btn('removePhase','Remove '+phase.title,e.id+'/'+phase.id,'text','remove')}</div>`:''}</header>${songs?`<div class="eraWorks">${songs}</div>`:'<p class="quiet">No versions fall in this phase yet.</p>'}</section>`
  }).join('');
  return `<section class="exhibit eraView" style="--tint:${color(e.accent_color)}">

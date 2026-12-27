@@ -145,10 +145,10 @@ body[data-scene=era].hasInk #field,body[data-scene=live].hasInk #field{opacity:.
 .archivePage .eraPhase h2{font-size:clamp(42px,7vw,110px);letter-spacing:-.07em;line-height:.92;margin:.12em 0 .28em}
 .archivePage .eraPhase .rich{max-width:42ch;font-size:clamp(18px,1.7vw,26px);line-height:1.4;color:#ddd}
 .archivePage .eraPhase .actions{margin-top:16px;display:flex;gap:16px}
-.archivePage .eraWork{display:grid;grid-template-columns:minmax(140px,28%) minmax(0,1fr);gap:4vw;padding:5vh 0;border-top:1px solid var(--line);align-items:start}
-.archivePage .eraPlate{display:block}
-.archivePage .eraWork .art{aspect-ratio:1;width:100%}
-.archivePage .eraWork h3{font-size:clamp(36px,5.4vw,84px);letter-spacing:-.065em;line-height:.92;margin:.08em 0 .4em}
+.archivePage .eraWork{display:grid;grid-template-columns:72px minmax(0,1fr);gap:18px 22px;padding:28px 0;border-top:1px solid var(--line);align-items:start}
+.archivePage .eraPlate{display:block;width:72px}
+.archivePage .eraWork .art{aspect-ratio:1;width:72px}
+.archivePage .eraWork h3{font-size:clamp(32px,4.2vw,64px);letter-spacing:-.065em;line-height:.92;margin:.08em 0 .35em}
 .archivePage .eraTake{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 0;border-top:1px solid #ffffff18}
 .archivePage .eraTake a{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0}
 .archivePage .eraTake strong{font-size:20px;letter-spacing:-.03em}
@@ -171,15 +171,15 @@ body[data-scene=era].hasInk #field,body[data-scene=live].hasInk #field{opacity:.
 .archivePage .passageLater a:hover{text-decoration:underline;text-underline-offset:.14em}
 .archivePage .quiet{color:#aaa}
 @media(max-width:680px){
- .archivePage .eraStory,.archivePage .eraWork,.archivePage .passage,.archivePage .passageEra,.archivePage .passageSong{grid-template-columns:minmax(0,1fr)}
+ .archivePage .eraStory,.archivePage .passage,.archivePage .passageEra,.archivePage .passageSong{grid-template-columns:minmax(0,1fr)}
+ .archivePage .eraWork{grid-template-columns:56px minmax(0,1fr);gap:14px;padding:22px 0}
+ .archivePage .eraPlate,.archivePage .eraWork .art{width:56px;max-width:56px}
  .archivePage .passageSong,.archivePage .passageEra{justify-items:start}
  .archivePage .passageSong .art,.archivePage .passageEra .art{max-width:240px;width:min(240px,68vw)}
  .archivePage .passageSong a:first-of-type{width:min(240px,68vw)}
  .archivePage .eraStory{gap:22px}
  .archivePage .passage aside{position:static;flex-direction:row;flex-wrap:wrap;margin-bottom:28px}
  .archivePage .passageLater{padding-left:0}
- .archivePage .eraWork{gap:18px}
- .archivePage .eraWork .art{max-width:220px}
 }
 @media(max-width:680px){
  .archivePage .chapters>a{grid-template-columns:22% minmax(0,1fr) auto}
